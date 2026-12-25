@@ -309,7 +309,7 @@ async function muatData(){
     });
     milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
-    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); return r})};
+    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
     out.cab[cab]={alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
   });
@@ -324,7 +324,7 @@ function angka(n){return n.toLocaleString('id-ID')}
 function kartu(a){
   var ix=function(k){for(var i=0;i<a.kol.length;i++) if(a.kol[i][2]===k) return i; return -1};
   var st=ix('stnkterimatanggal'),ss=ix('stnkserahtanggal'),bt=ix('bpkbterimatanggal'),bs=ix('bpkbserahtanggal');
-  var hit=function(f){return a.rows.filter(f).length};
+  var hit=function(f){return a.rows.filter(function(r){return !r.luar&&f(r)}).length};
   var satu=function(warna,judul,n,ket,merah){return '<div tabindex="0" role="button" class="kartu'+(merah?' merah':'')+'"><p><i style="background:'+warna+'"></i>'+judul+'</p><b>'+angka(n)+' unit</b><small>'+ket+'</small></div>'};
   var besar=function(judul,n,ket){return '<div tabindex="0" role="button" class="total"><p>'+judul+'</p><b>'+angka(n)+' unit</b><span>'+ket+'</span></div>'};
   if(S.view==='db') return besar('Total unit — '+S.cab,a.rows.length,'dari sheet Data Mentah')+'<div class="empat">'+
@@ -335,7 +335,7 @@ function kartu(a){
   var t=JENIS==='BPKB'?bt:st, s=JENIS==='BPKB'?bs:ss, hari=new Date(); hari.setHours(0,0,0,0);
   var n=[0,0,0,0], belum=0;
   a.rows.forEach(function(r){
-    var x=String(r[t]||'').match(/^(\d\d)\/(\d\d)\/(\d{4})$/); if(!x||r[s]) return;
+    var x=String(r[t]||'').match(/^(\d\d)\/(\d\d)\/(\d{4})$/); if(!x||r[s]||r.luar) return;
     var u=Math.round((hari-new Date(+x[3],x[2]-1,+x[1]))/864e5); belum++;
     n[u<=7?0:u<=14?1:u<=26?2:3]++;
   });
@@ -666,10 +666,10 @@ function popupKartu(k){
   var st=kolom(a.kol,'stnkterimatanggal'),ss=kolom(a.kol,'stnkserahtanggal'),bt=kolom(a.kol,'bpkbterimatanggal'),bs=kolom(a.kol,'bpkbserahtanggal');
   if(S.view==='db'){
     var f=[['Total unit',function(){return true}],['STNK belum diterima',function(r){return !r[st]}],['STNK belum diserahkan',function(r){return r[st]&&!r[ss]},'stnkterimatanggal'],['BPKB belum diterima',function(r){return !r[bt]}],['BPKB belum diserahkan',function(r){return r[bt]&&!r[bs]},'bpkbterimatanggal']][k];
-    popupDaftar(f[0]+' · '+S.cab,a.kol,a.rows.filter(f[1]),f[2]); return;
+    popupDaftar(f[0]+' · '+S.cab,a.kol,a.rows.filter(function(r){return (k===0||!r.luar)&&f[1](r)}),f[2]); return;
   }
   var t=JENIS==='BPKB'?bt:st, s=JENIS==='BPKB'?bs:ss, batas=[[-1e9,1e9],[-1e9,7],[8,14],[15,26],[27,1e9]][k];
-  var rows=a.rows.filter(function(r){var u=umur(r[t]); return u!==''&&!r[s]&&u>=batas[0]&&u<=batas[1]});
+  var rows=a.rows.filter(function(r){var u=umur(r[t]); return u!==''&&!r[s]&&!r.luar&&u>=batas[0]&&u<=batas[1]});
   popupDaftar(JENIS+' belum diserahkan'+['',' 0–7 hari',' 8–14 hari',' 15–26 hari',' > 26 hari'][k]+' · '+S.cab,a.kol,rows,JENIS==='BPKB'?'bpkbterimatanggal':'stnkterimatanggal');
 }
 $('kartu').onclick=function(e){
@@ -1065,7 +1065,7 @@ async function muatData(){
     });
     milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
-    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); return r})};
+    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
     out.cab[cab]={alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
   });
@@ -1080,7 +1080,7 @@ function angka(n){return n.toLocaleString('id-ID')}
 function kartu(a){
   var ix=function(k){for(var i=0;i<a.kol.length;i++) if(a.kol[i][2]===k) return i; return -1};
   var st=ix('stnkterimatanggal'),ss=ix('stnkserahtanggal'),bt=ix('bpkbterimatanggal'),bs=ix('bpkbserahtanggal');
-  var hit=function(f){return a.rows.filter(f).length};
+  var hit=function(f){return a.rows.filter(function(r){return !r.luar&&f(r)}).length};
   var satu=function(warna,judul,n,ket,merah){return '<div tabindex="0" role="button" class="kartu'+(merah?' merah':'')+'"><p><i style="background:'+warna+'"></i>'+judul+'</p><b>'+angka(n)+' unit</b><small>'+ket+'</small></div>'};
   var besar=function(judul,n,ket){return '<div tabindex="0" role="button" class="total"><p>'+judul+'</p><b>'+angka(n)+' unit</b><span>'+ket+'</span></div>'};
   if(S.view==='db') return besar('Total unit — '+S.cab,a.rows.length,'dari sheet Data Mentah')+'<div class="empat">'+
@@ -1091,7 +1091,7 @@ function kartu(a){
   var t=JENIS==='BPKB'?bt:st, s=JENIS==='BPKB'?bs:ss, hari=new Date(); hari.setHours(0,0,0,0);
   var n=[0,0,0,0], belum=0;
   a.rows.forEach(function(r){
-    var x=String(r[t]||'').match(/^(\d\d)\/(\d\d)\/(\d{4})$/); if(!x||r[s]) return;
+    var x=String(r[t]||'').match(/^(\d\d)\/(\d\d)\/(\d{4})$/); if(!x||r[s]||r.luar) return;
     var u=Math.round((hari-new Date(+x[3],x[2]-1,+x[1]))/864e5); belum++;
     n[u<=7?0:u<=14?1:u<=26?2:3]++;
   });
@@ -1422,10 +1422,10 @@ function popupKartu(k){
   var st=kolom(a.kol,'stnkterimatanggal'),ss=kolom(a.kol,'stnkserahtanggal'),bt=kolom(a.kol,'bpkbterimatanggal'),bs=kolom(a.kol,'bpkbserahtanggal');
   if(S.view==='db'){
     var f=[['Total unit',function(){return true}],['STNK belum diterima',function(r){return !r[st]}],['STNK belum diserahkan',function(r){return r[st]&&!r[ss]},'stnkterimatanggal'],['BPKB belum diterima',function(r){return !r[bt]}],['BPKB belum diserahkan',function(r){return r[bt]&&!r[bs]},'bpkbterimatanggal']][k];
-    popupDaftar(f[0]+' · '+S.cab,a.kol,a.rows.filter(f[1]),f[2]); return;
+    popupDaftar(f[0]+' · '+S.cab,a.kol,a.rows.filter(function(r){return (k===0||!r.luar)&&f[1](r)}),f[2]); return;
   }
   var t=JENIS==='BPKB'?bt:st, s=JENIS==='BPKB'?bs:ss, batas=[[-1e9,1e9],[-1e9,7],[8,14],[15,26],[27,1e9]][k];
-  var rows=a.rows.filter(function(r){var u=umur(r[t]); return u!==''&&!r[s]&&u>=batas[0]&&u<=batas[1]});
+  var rows=a.rows.filter(function(r){var u=umur(r[t]); return u!==''&&!r[s]&&!r.luar&&u>=batas[0]&&u<=batas[1]});
   popupDaftar(JENIS+' belum diserahkan'+['',' 0–7 hari',' 8–14 hari',' 15–26 hari',' > 26 hari'][k]+' · '+S.cab,a.kol,rows,JENIS==='BPKB'?'bpkbterimatanggal':'stnkterimatanggal');
 }
 $('kartu').onclick=function(e){
