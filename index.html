@@ -501,7 +501,7 @@ function lembarXml(L){
         var m=c[3]&&v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?$/);
         if(m){
           var seri=(Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0))-Date.UTC(1899,11,30))/864e5;
-          var lama=c[2]==='bpkbterimatanggal'&&m[4];
+          var lama=!!(+m[4]||+m[5]||+m[6]); /* ada jamnya -> sel menampilkan tanggal dan jam */
           x+='<c r="'+ref+'" s="'+(lama?9:TGL14.indexOf(c[2])>=0?8:7)+'"><v>'+seri+'</v></c>'; pj=lama?20:11;
         } else { x+=v?selTeks(ref,v,5):'<c r="'+ref+'" s="5"/>'; pj+=v.replace(/[^A-Z]/g,'').length*0.2 }
       }
@@ -1304,7 +1304,7 @@ function lembarXml(L){
         var m=c[3]&&v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?$/);
         if(m){
           var seri=(Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0))-Date.UTC(1899,11,30))/864e5;
-          var lama=c[2]==='bpkbterimatanggal'&&m[4];
+          var lama=!!(+m[4]||+m[5]||+m[6]); /* ada jamnya -> sel menampilkan tanggal dan jam */
           x+='<c r="'+ref+'" s="'+(lama?9:TGL14.indexOf(c[2])>=0?8:7)+'"><v>'+seri+'</v></c>'; pj=lama?20:11;
         } else { x+=v?selTeks(ref,v,5):'<c r="'+ref+'" s="5"/>'; pj+=v.replace(/[^A-Z]/g,'').length*0.2 }
       }
