@@ -575,7 +575,8 @@ function hitungNoCetak(semua,hasil,J,cab){
   var kata=cab.split(' ')[0], kunciKol=J==='BPKB'?'bpkb_nocetak':'stnk_nocetak';
   var pola=new RegExp('^\\s*(\\d+)\\/'+J+'\\/PP\\/(\\d\\d)(\\d\\d)\\(\\s*'+kata,'i');
   var bulan={}, ambil=function(L,fn){var c=kolom(L.kol,kunciKol); if(c<0) return; L.rows.forEach(function(r){var m=String((r.asli||r)[c]).match(pola); if(!m) return; var k=m[3]+m[2]; fn(bulan[k]=bulan[k]||{k:k,label:m[2]+'/20'+m[3],kode:m[2]+m[3],ada:{},serah:{},baris:0},+m[1])})};
-  semua.forEach(function(L){ambil(L,function(b,n){b.ada[n]=1})});
+  /* BPKB hanya dari Data Mentah + spreadsheet BPKB, STNK hanya dari Data Mentah + spreadsheet STNK */
+  semua.filter(function(L){return L.jenis==='db'||L.jenis===J}).forEach(function(L){ambil(L,function(b,n){b.ada[n]=1})});
   var S_=hasil.filter(function(L){return L.jenis===J})[0];
   if(S_) ambil(S_,function(b,n){b.serah[n]=1; b.baris++});
   var kolNo=S_?kolom(S_.kol,kunciKol):-1;
@@ -1378,7 +1379,8 @@ function hitungNoCetak(semua,hasil,J,cab){
   var kata=cab.split(' ')[0], kunciKol=J==='BPKB'?'bpkb_nocetak':'stnk_nocetak';
   var pola=new RegExp('^\\s*(\\d+)\\/'+J+'\\/PP\\/(\\d\\d)(\\d\\d)\\(\\s*'+kata,'i');
   var bulan={}, ambil=function(L,fn){var c=kolom(L.kol,kunciKol); if(c<0) return; L.rows.forEach(function(r){var m=String((r.asli||r)[c]).match(pola); if(!m) return; var k=m[3]+m[2]; fn(bulan[k]=bulan[k]||{k:k,label:m[2]+'/20'+m[3],kode:m[2]+m[3],ada:{},serah:{},baris:0},+m[1])})};
-  semua.forEach(function(L){ambil(L,function(b,n){b.ada[n]=1})});
+  /* BPKB hanya dari Data Mentah + spreadsheet BPKB, STNK hanya dari Data Mentah + spreadsheet STNK */
+  semua.filter(function(L){return L.jenis==='db'||L.jenis===J}).forEach(function(L){ambil(L,function(b,n){b.ada[n]=1})});
   var S_=hasil.filter(function(L){return L.jenis===J})[0];
   if(S_) ambil(S_,function(b,n){b.serah[n]=1; b.baris++});
   var kolNo=S_?kolom(S_.kol,kunciKol):-1;
