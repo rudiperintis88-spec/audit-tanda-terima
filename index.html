@@ -379,7 +379,7 @@ function baris(rows){return '<tbody>'+rows.map(function(r){return '<tr><td>'+r.m
 function gambar(){
   $('judul').textContent=(S.view==='db'?'Database':'Tanda Terima '+JENIS)+' · '+S.cab;
   $('per').textContent=S.data?S.data.per:'';
-  $('status').innerHTML=S.loading?'Menyinkronkan data dari Google Sheets…':S.err?'Gagal menyinkronkan, '+esc(S.err)+(S.last?'. Data terakhir tersinkron <b>'+jam(S.last)+'</b>':''):S.last?'Live · tersinkron <b>'+jam(S.last)+'</b> · otomatis tiap 2 menit':'';
+  $('status').innerHTML=S.loading?'Menyinkronkan data dari Google Sheets…':S.err?'Gagal menyinkronkan, '+esc(S.err)+(S.last?'. Data terakhir tersinkron <b>'+jam(S.last)+'</b>':''):S.last?'Live · tersinkron <b>'+jam(S.last).replace(' pukul ',', ')+'</b> · otomatis tiap 2 menit':'';
   $('status').className=S.err?'err':'';
   $('refresh').disabled=S.loading; $('refresh').classList.toggle('putar',S.loading); $('rteks').textContent=S.loading?'Memuat…':'Refresh';
   $('cabs').innerHTML=CABANG.filter(function(c){return SNAP.divs.indexOf(c)>=0}).map(function(c){var d=S.data&&S.data.cab[c]; return '<button type="button" data-c="'+c+'" aria-selected="'+(c===S.cab)+'">'+c+(d?' <small>'+d[S.view].rows.length.toLocaleString('id-ID')+'</small>':'')+'</button>'}).join('');
@@ -711,8 +711,9 @@ function urutkanDaftar(th){
   isi.forEach(function(r){if(!r.tr.dataset.asal) return; r.asal=+r.tr.dataset.asal});
   isi.forEach(function(r,n){if(r.asal===undefined){r.asal=n; r.tr.dataset.asal=n}});
   isi.sort(function(x,y){return x.asal-y.asal});
+  isi.forEach(function(r){r[0]=String(r.asal+1)});
   if(b) isi=urutkan(isi,b.i,b.arah);
-  isi.forEach(function(r){badan.appendChild(r.tr)});
+  isi.forEach(function(r,n){badan.appendChild(r.tr); r.tr.cells[0].textContent=n+1; r.eks=r.eks.slice(); r.eks[0]=n+1}); /* No selalu mulai dari 1 */
   daftarAktif={kol:daftarAktif.kol,rows:isi.map(function(r){return r.data})};
   tumpukan[tumpukan.length-1].rows=isi.map(function(r){return r.eks}); /* export popup ikut urutan */
   Array.prototype.forEach.call(tabel.querySelectorAll('th'),function(c){delete c.dataset.arah}); if(b) th.dataset.arah=b.arah;
@@ -1173,7 +1174,7 @@ function baris(rows){return '<tbody>'+rows.map(function(r){return '<tr><td>'+r.m
 function gambar(){
   $('judul').textContent=(S.view==='db'?'Database':'Tanda Terima '+JENIS)+' · '+S.cab;
   $('per').textContent=S.data?S.data.per:'';
-  $('status').innerHTML=S.loading?'Menyinkronkan data dari Google Sheets…':S.err?'Gagal menyinkronkan, '+esc(S.err)+(S.last?'. Data terakhir tersinkron <b>'+jam(S.last)+'</b>':''):S.last?'Live · tersinkron <b>'+jam(S.last)+'</b> · otomatis tiap 2 menit':'';
+  $('status').innerHTML=S.loading?'Menyinkronkan data dari Google Sheets…':S.err?'Gagal menyinkronkan, '+esc(S.err)+(S.last?'. Data terakhir tersinkron <b>'+jam(S.last)+'</b>':''):S.last?'Live · tersinkron <b>'+jam(S.last).replace(' pukul ',', ')+'</b> · otomatis tiap 2 menit':'';
   $('status').className=S.err?'err':'';
   $('refresh').disabled=S.loading; $('refresh').classList.toggle('putar',S.loading); $('rteks').textContent=S.loading?'Memuat…':'Refresh';
   $('cabs').innerHTML=CABANG.filter(function(c){return SNAP.divs.indexOf(c)>=0}).map(function(c){var d=S.data&&S.data.cab[c]; return '<button type="button" data-c="'+c+'" aria-selected="'+(c===S.cab)+'">'+c+(d?' <small>'+d[S.view].rows.length.toLocaleString('id-ID')+'</small>':'')+'</button>'}).join('');
@@ -1505,8 +1506,9 @@ function urutkanDaftar(th){
   isi.forEach(function(r){if(!r.tr.dataset.asal) return; r.asal=+r.tr.dataset.asal});
   isi.forEach(function(r,n){if(r.asal===undefined){r.asal=n; r.tr.dataset.asal=n}});
   isi.sort(function(x,y){return x.asal-y.asal});
+  isi.forEach(function(r){r[0]=String(r.asal+1)});
   if(b) isi=urutkan(isi,b.i,b.arah);
-  isi.forEach(function(r){badan.appendChild(r.tr)});
+  isi.forEach(function(r,n){badan.appendChild(r.tr); r.tr.cells[0].textContent=n+1; r.eks=r.eks.slice(); r.eks[0]=n+1}); /* No selalu mulai dari 1 */
   daftarAktif={kol:daftarAktif.kol,rows:isi.map(function(r){return r.data})};
   tumpukan[tumpukan.length-1].rows=isi.map(function(r){return r.eks}); /* export popup ikut urutan */
   Array.prototype.forEach.call(tabel.querySelectorAll('th'),function(c){delete c.dataset.arah}); if(b) th.dataset.arah=b.arah;
