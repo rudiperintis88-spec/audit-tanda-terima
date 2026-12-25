@@ -169,6 +169,11 @@ th{position:sticky;top:0;background:#F5F5F6;text-align:center}th[rowspan]{z-inde
 .pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0}
 #cetak{display:none}
 .total,.kartu,#tbl tbody tr{cursor:pointer}.total:hover,.kartu:hover{border-color:#2563eb}#tbl tbody tr:hover td{background:#eef4ff}
+th[data-k]{cursor:pointer;user-select:none;white-space:nowrap}th[data-k]>span{display:inline-flex;align-items:center;gap:7px}
+.urt{display:inline-flex;flex-direction:column;gap:2px}.urt:before,.urt:after{content:"";border-left:4px solid transparent;border-right:4px solid transparent}
+.urt:before{border-bottom:5px solid #6B7280}.urt:after{border-top:5px solid #6B7280}
+th[data-arah="1"] .urt:before{border-bottom-color:#1d4ed8}th[data-arah="1"] .urt:after{border-top-color:#D1D5DB}
+th[data-arah="-1"] .urt:after{border-top-color:#1d4ed8}th[data-arah="-1"] .urt:before{border-bottom-color:#D1D5DB}
 #detail{position:fixed;inset:0;z-index:20;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;padding:14px}
 #detail[hidden],#dbalik[hidden],#dxls[hidden],#dpdf[hidden]{display:none}
 .kotak{display:flex;flex-direction:column;max-width:100%;min-width:min(520px,100%);max-height:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -343,6 +348,23 @@ function kartu(a){
     satu('#16a34a','0–7 hari',n[0],'belum diserahkan')+satu('#b45309','8–14 hari',n[1],'belum diserahkan')+
     satu('#c2410c','15–26 hari',n[2],'belum diserahkan')+satu('#dc2626','&gt; 26 hari',n[3],'prioritas tindak lanjut',true)+'</div>';
 }
+/* ---------- urutkan dengan klik judul kolom: naik -> turun -> urutan asal ---------- */
+function nilaiUrut(v){
+  v=String(v==null?'':v).trim(); if(!v) return null;
+  var d=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?$/);
+  if(d) return Date.UTC(+d[3],d[2]-1,+d[1],+(d[4]||0),+(d[5]||0),+(d[6]||0));
+  return /^\d+$/.test(v)?+v:v;
+}
+var banding=new Intl.Collator('id',{numeric:true,sensitivity:'base'});
+function urutkan(rows,i,arah){ /* kolom kosong selalu di bawah */
+  return rows.map(function(r,n){return [nilaiUrut(r[i]),n,r]}).sort(function(a,b){
+    var x=a[0],y=b[0]; if(x===null||y===null) return (x===null)-(y===null)||a[1]-b[1];
+    var h=typeof x==='number'&&typeof y==='number'?x-y:banding.compare(String(x),String(y));
+    return h*arah||a[1]-b[1];
+  }).map(function(z){return z[2]});
+}
+function judulKolom(t,i,u,tambah){return '<th'+(tambah||'')+' data-k="'+i+'" title="Klik untuk mengurutkan"'+(u&&u.i===i?' data-arah="'+u.arah+'"':'')+'><span>'+esc(t)+'<i class="urt"></i></span></th>'}
+function putar(u,i){return !u||u.i!==i?{i:i,arah:1}:u.arah===1?{i:i,arah:-1}:null}
 function kepala(k){
   var h1='',h2='';
   for(var i=0;i<k.length;){
@@ -655,7 +677,7 @@ function popupDaftar(judul,kol,rows,tgl){
   var ix=pilih.map(function(x){return kolom(kol,x[1])}), t=tgl?kolom(kol,tgl):-1;
   if(t>=0) rows=rows.slice().sort(function(a,b){return umur(b[t])-umur(a[t])});
   daftarAktif={kol:kol,rows:rows};
-  var h=rows.length?'<table class="daftar"><thead><tr><th>No</th>'+pilih.map(function(x){return '<th>'+x[0]+'</th>'}).join('')+(t>=0?'<th>Umur (hari)</th>':'')+'</tr></thead><tbody>'+rows.map(function(r,n){return '<tr><td>'+(n+1)+'</td>'+ix.map(function(i){return '<td>'+esc(i<0?'':r[i])+'</td>'}).join('')+(t>=0?'<td>'+umur(r[t])+'</td>':'')+'</tr>'}).join('')+'</tbody></table>':'<p>Tidak ada unit.</p>';
+  var h=rows.length?'<table class="daftar"><thead><tr>'+['No'].concat(pilih.map(function(x){return x[0]}),t>=0?['Umur (hari)']:[]).map(function(x,n){return judulKolom(x,n)}).join('')+'</tr></thead><tbody>'+rows.map(function(r,n){return '<tr><td>'+(n+1)+'</td>'+ix.map(function(i){return '<td>'+esc(i<0?'':r[i])+'</td>'}).join('')+(t>=0?'<td>'+umur(r[t])+'</td>':'')+'</tr>'}).join('')+'</tbody></table>':'<p>Tidak ada unit.</p>';
   var kolEks=[['','No','no']].concat(pilih.map(function(x,n){var c=ix[n]<0?null:kol[ix[n]]; return ['',x[0],x[1],c&&c[3]]})).concat(t>=0?[['','Umur (hari)','umur']]:[]);
   var barisEks=rows.map(function(r,n){return [n+1].concat(ix.map(function(i){return i<0?'':r[i]})).concat(t>=0?[umur(r[t])]:[])});
   tumpukan=[{judul:judul+' — '+angka(rows.length)+' unit',isi:h,kol:kolEks,rows:barisEks}]; bukaPopup();
@@ -681,7 +703,23 @@ $('tbl').onclick=function(e){
   var tr=e.target.closest('tbody tr'), a=aktif(); if(!tr||!a||!S.tampil||!S.tampil[tr.sectionRowIndex]) return;
   tumpukan=[]; popupUnit(a.kol,S.tampil[tr.sectionRowIndex]);
 };
+/* daftar di popup: baris tabel dan data baris diurutkan bersama */
+function urutkanDaftar(th){
+  var tabel=th.closest('table'), badan=tabel.tBodies[0], i=+th.dataset.k;
+  var u=th.dataset.arah?{i:i,arah:+th.dataset.arah}:null, b=putar(u,i);
+  var isi=Array.prototype.map.call(badan.rows,function(tr,n){var r=[]; Array.prototype.forEach.call(tr.cells,function(c){r.push(c.textContent)}); r.tr=tr; r.data=daftarAktif.rows[n]; r.eks=tumpukan[tumpukan.length-1].rows[n]; return r});
+  isi.forEach(function(r){if(!r.tr.dataset.asal) return; r.asal=+r.tr.dataset.asal});
+  isi.forEach(function(r,n){if(r.asal===undefined){r.asal=n; r.tr.dataset.asal=n}});
+  isi.sort(function(x,y){return x.asal-y.asal});
+  if(b) isi=urutkan(isi,b.i,b.arah);
+  isi.forEach(function(r){badan.appendChild(r.tr)});
+  daftarAktif={kol:daftarAktif.kol,rows:isi.map(function(r){return r.data})};
+  tumpukan[tumpukan.length-1].rows=isi.map(function(r){return r.eks}); /* export popup ikut urutan */
+  Array.prototype.forEach.call(tabel.querySelectorAll('th'),function(c){delete c.dataset.arah}); if(b) th.dataset.arah=b.arah;
+  tumpukan[tumpukan.length-1].isi=$('disi').innerHTML; /* tetap terurut saat kembali dari detail */
+}
 $('disi').onclick=function(e){
+  var th=e.target.closest('table.daftar th[data-k]'); if(th){urutkanDaftar(th); return}
   var tr=e.target.closest('table.daftar tbody tr'); if(tr) popupUnit(daftarAktif.kol,daftarAktif.rows[tr.sectionRowIndex]);
 };
 $('dbalik').onclick=function(){tumpukan.pop();bukaPopup()};
@@ -925,6 +963,11 @@ th{position:sticky;top:0;background:#F5F5F6;text-align:center}th[rowspan]{z-inde
 .pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0}
 #cetak{display:none}
 .total,.kartu,#tbl tbody tr{cursor:pointer}.total:hover,.kartu:hover{border-color:#2563eb}#tbl tbody tr:hover td{background:#eef4ff}
+th[data-k]{cursor:pointer;user-select:none;white-space:nowrap}th[data-k]>span{display:inline-flex;align-items:center;gap:7px}
+.urt{display:inline-flex;flex-direction:column;gap:2px}.urt:before,.urt:after{content:"";border-left:4px solid transparent;border-right:4px solid transparent}
+.urt:before{border-bottom:5px solid #6B7280}.urt:after{border-top:5px solid #6B7280}
+th[data-arah="1"] .urt:before{border-bottom-color:#1d4ed8}th[data-arah="1"] .urt:after{border-top-color:#D1D5DB}
+th[data-arah="-1"] .urt:after{border-top-color:#1d4ed8}th[data-arah="-1"] .urt:before{border-bottom-color:#D1D5DB}
 #detail{position:fixed;inset:0;z-index:20;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;padding:14px}
 #detail[hidden],#dbalik[hidden],#dxls[hidden],#dpdf[hidden]{display:none}
 .kotak{display:flex;flex-direction:column;max-width:100%;min-width:min(520px,100%);max-height:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -1099,6 +1142,23 @@ function kartu(a){
     satu('#16a34a','0–7 hari',n[0],'belum diserahkan')+satu('#b45309','8–14 hari',n[1],'belum diserahkan')+
     satu('#c2410c','15–26 hari',n[2],'belum diserahkan')+satu('#dc2626','&gt; 26 hari',n[3],'prioritas tindak lanjut',true)+'</div>';
 }
+/* ---------- urutkan dengan klik judul kolom: naik -> turun -> urutan asal ---------- */
+function nilaiUrut(v){
+  v=String(v==null?'':v).trim(); if(!v) return null;
+  var d=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?$/);
+  if(d) return Date.UTC(+d[3],d[2]-1,+d[1],+(d[4]||0),+(d[5]||0),+(d[6]||0));
+  return /^\d+$/.test(v)?+v:v;
+}
+var banding=new Intl.Collator('id',{numeric:true,sensitivity:'base'});
+function urutkan(rows,i,arah){ /* kolom kosong selalu di bawah */
+  return rows.map(function(r,n){return [nilaiUrut(r[i]),n,r]}).sort(function(a,b){
+    var x=a[0],y=b[0]; if(x===null||y===null) return (x===null)-(y===null)||a[1]-b[1];
+    var h=typeof x==='number'&&typeof y==='number'?x-y:banding.compare(String(x),String(y));
+    return h*arah||a[1]-b[1];
+  }).map(function(z){return z[2]});
+}
+function judulKolom(t,i,u,tambah){return '<th'+(tambah||'')+' data-k="'+i+'" title="Klik untuk mengurutkan"'+(u&&u.i===i?' data-arah="'+u.arah+'"':'')+'><span>'+esc(t)+'<i class="urt"></i></span></th>'}
+function putar(u,i){return !u||u.i!==i?{i:i,arah:1}:u.arah===1?{i:i,arah:-1}:null}
 function kepala(k){
   var h1='',h2='';
   for(var i=0;i<k.length;){
@@ -1411,7 +1471,7 @@ function popupDaftar(judul,kol,rows,tgl){
   var ix=pilih.map(function(x){return kolom(kol,x[1])}), t=tgl?kolom(kol,tgl):-1;
   if(t>=0) rows=rows.slice().sort(function(a,b){return umur(b[t])-umur(a[t])});
   daftarAktif={kol:kol,rows:rows};
-  var h=rows.length?'<table class="daftar"><thead><tr><th>No</th>'+pilih.map(function(x){return '<th>'+x[0]+'</th>'}).join('')+(t>=0?'<th>Umur (hari)</th>':'')+'</tr></thead><tbody>'+rows.map(function(r,n){return '<tr><td>'+(n+1)+'</td>'+ix.map(function(i){return '<td>'+esc(i<0?'':r[i])+'</td>'}).join('')+(t>=0?'<td>'+umur(r[t])+'</td>':'')+'</tr>'}).join('')+'</tbody></table>':'<p>Tidak ada unit.</p>';
+  var h=rows.length?'<table class="daftar"><thead><tr>'+['No'].concat(pilih.map(function(x){return x[0]}),t>=0?['Umur (hari)']:[]).map(function(x,n){return judulKolom(x,n)}).join('')+'</tr></thead><tbody>'+rows.map(function(r,n){return '<tr><td>'+(n+1)+'</td>'+ix.map(function(i){return '<td>'+esc(i<0?'':r[i])+'</td>'}).join('')+(t>=0?'<td>'+umur(r[t])+'</td>':'')+'</tr>'}).join('')+'</tbody></table>':'<p>Tidak ada unit.</p>';
   var kolEks=[['','No','no']].concat(pilih.map(function(x,n){var c=ix[n]<0?null:kol[ix[n]]; return ['',x[0],x[1],c&&c[3]]})).concat(t>=0?[['','Umur (hari)','umur']]:[]);
   var barisEks=rows.map(function(r,n){return [n+1].concat(ix.map(function(i){return i<0?'':r[i]})).concat(t>=0?[umur(r[t])]:[])});
   tumpukan=[{judul:judul+' — '+angka(rows.length)+' unit',isi:h,kol:kolEks,rows:barisEks}]; bukaPopup();
@@ -1437,7 +1497,23 @@ $('tbl').onclick=function(e){
   var tr=e.target.closest('tbody tr'), a=aktif(); if(!tr||!a||!S.tampil||!S.tampil[tr.sectionRowIndex]) return;
   tumpukan=[]; popupUnit(a.kol,S.tampil[tr.sectionRowIndex]);
 };
+/* daftar di popup: baris tabel dan data baris diurutkan bersama */
+function urutkanDaftar(th){
+  var tabel=th.closest('table'), badan=tabel.tBodies[0], i=+th.dataset.k;
+  var u=th.dataset.arah?{i:i,arah:+th.dataset.arah}:null, b=putar(u,i);
+  var isi=Array.prototype.map.call(badan.rows,function(tr,n){var r=[]; Array.prototype.forEach.call(tr.cells,function(c){r.push(c.textContent)}); r.tr=tr; r.data=daftarAktif.rows[n]; r.eks=tumpukan[tumpukan.length-1].rows[n]; return r});
+  isi.forEach(function(r){if(!r.tr.dataset.asal) return; r.asal=+r.tr.dataset.asal});
+  isi.forEach(function(r,n){if(r.asal===undefined){r.asal=n; r.tr.dataset.asal=n}});
+  isi.sort(function(x,y){return x.asal-y.asal});
+  if(b) isi=urutkan(isi,b.i,b.arah);
+  isi.forEach(function(r){badan.appendChild(r.tr)});
+  daftarAktif={kol:daftarAktif.kol,rows:isi.map(function(r){return r.data})};
+  tumpukan[tumpukan.length-1].rows=isi.map(function(r){return r.eks}); /* export popup ikut urutan */
+  Array.prototype.forEach.call(tabel.querySelectorAll('th'),function(c){delete c.dataset.arah}); if(b) th.dataset.arah=b.arah;
+  tumpukan[tumpukan.length-1].isi=$('disi').innerHTML; /* tetap terurut saat kembali dari detail */
+}
 $('disi').onclick=function(e){
+  var th=e.target.closest('table.daftar th[data-k]'); if(th){urutkanDaftar(th); return}
   var tr=e.target.closest('table.daftar tbody tr'); if(tr) popupUnit(daftarAktif.kol,daftarAktif.rows[tr.sectionRowIndex]);
 };
 $('dbalik').onclick=function(){tumpukan.pop();bukaPopup()};
