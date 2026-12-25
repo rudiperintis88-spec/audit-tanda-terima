@@ -604,14 +604,22 @@ function rekapXml(semua,hasil,cab,alamat){
       var J=i?'STNK':'BPKB', k=function(c){return colL(mulai[i]+c)+n};
       var angka=function(c,v){return '<c r="'+k(c)+'" s="6"><v>'+v+'</v></c>'};
       var rumus=function(c,f,v){return '<c r="'+k(c)+'" s="6"><f>'+xe(f)+'</f><v>'+v+'</v></c>'};
-      var x=angka(0,r+1)+selTeks(k(1),b.label,5)+angka(2,b.maks);
-      if(B.sheet&&B.sheet.rows.length){
-        var area="'"+B.sheet.nama.replace(/'/g,"''")+"'!$"+colL(B.kol)+'$9:$'+colL(B.kol)+'$'+(B.sheet.rows.length+8);
-        x+=rumus(3,'COUNTIF('+area+',"*/'+J+'/PP/'+b.kode+'('+B.kata+'*")',b.baris);
-      } else x+=angka(3,0);
-      x+=rumus(4,k(2)+'-'+k(3)+(b.dobel?'+'+b.dobel:''),b.belum.length+b.tidak.length);
-      var t1=deretNo(b.belum.concat(b.tidak).sort(function(a,b){return a-b}));
-      x+=selTeks(k(5),t1,12);
+      var x=angka(0,r+1)+selTeks(k(1),b.label,5);
+      var t1=deretNo(b.belum.concat(b.tidak).sort(function(a,b){return a-b})), ada=B.sheet&&B.sheet.rows.length;
+      if(ada){
+        /* rentang dilebihkan 1.000 baris supaya nomor yang ditambah ikut terhitung */
+        var area="'"+B.sheet.nama.replace(/'/g,"''")+"'!$"+colL(B.kol)+'$9:$'+colL(B.kol)+'$'+(B.sheet.rows.length+1008);
+        var pola='/'+J+'/PP/'+b.kode+'('+B.kata;
+        var urutN='ROW($A$1:INDEX($A:$A,'+k(2)+'))';
+        var kosong=function(geser){return 'ISNA(MATCH(TEXT('+urutN+geser+',"000000")&"'+pola+'*",'+area+',0))'};
+        /* rumus array (tanpa Ctrl+Shift+Enter di berkas), nilai awal ikut disimpan */
+        var arr=function(c,f,v,teks){return '<c r="'+k(c)+'" s="'+(teks?12:6)+'"'+(teks?' t="str"':'')+'><f t="array" ref="'+k(c)+'">'+xe(f)+'</f><v>'+xe(v)+'</v></c>'};
+        x+=arr(2,'MAX('+b.maks+',IF(ISNUMBER(SEARCH("'+pola+'",'+area+')),VALUE(LEFT('+area+',6)),0))',b.maks);
+        x+=rumus(3,'COUNTIF('+area+',"*'+pola+'*")',b.baris);
+        x+=arr(4,'SUM(--'+kosong('')+')',b.belum.length+b.tidak.length);
+        var sbl='IF('+urutN+'=1,FALSE,'+kosong('-1')+')', ssd='IF('+urutN+'='+k(2)+',FALSE,'+kosong('+1')+')';
+        x+=arr(5,'IF('+k(4)+'=0,"-",MID(_xlfn.TEXTJOIN("",TRUE,IF('+kosong('')+',IF('+sbl+',IF('+ssd+',"","-"&'+urutN+'),", "&'+urutN+'),"")),3,32767))',t1,true);
+      } else x+=angka(2,b.maks)+angka(3,0)+angka(4,b.belum.length+b.tidak.length)+selTeks(k(5),t1,12);
       baris=Math.max(baris,Math.ceil(t1.length/65));
       taruh(n,x);
     });
@@ -1399,14 +1407,22 @@ function rekapXml(semua,hasil,cab,alamat){
       var J=i?'STNK':'BPKB', k=function(c){return colL(mulai[i]+c)+n};
       var angka=function(c,v){return '<c r="'+k(c)+'" s="6"><v>'+v+'</v></c>'};
       var rumus=function(c,f,v){return '<c r="'+k(c)+'" s="6"><f>'+xe(f)+'</f><v>'+v+'</v></c>'};
-      var x=angka(0,r+1)+selTeks(k(1),b.label,5)+angka(2,b.maks);
-      if(B.sheet&&B.sheet.rows.length){
-        var area="'"+B.sheet.nama.replace(/'/g,"''")+"'!$"+colL(B.kol)+'$9:$'+colL(B.kol)+'$'+(B.sheet.rows.length+8);
-        x+=rumus(3,'COUNTIF('+area+',"*/'+J+'/PP/'+b.kode+'('+B.kata+'*")',b.baris);
-      } else x+=angka(3,0);
-      x+=rumus(4,k(2)+'-'+k(3)+(b.dobel?'+'+b.dobel:''),b.belum.length+b.tidak.length);
-      var t1=deretNo(b.belum.concat(b.tidak).sort(function(a,b){return a-b}));
-      x+=selTeks(k(5),t1,12);
+      var x=angka(0,r+1)+selTeks(k(1),b.label,5);
+      var t1=deretNo(b.belum.concat(b.tidak).sort(function(a,b){return a-b})), ada=B.sheet&&B.sheet.rows.length;
+      if(ada){
+        /* rentang dilebihkan 1.000 baris supaya nomor yang ditambah ikut terhitung */
+        var area="'"+B.sheet.nama.replace(/'/g,"''")+"'!$"+colL(B.kol)+'$9:$'+colL(B.kol)+'$'+(B.sheet.rows.length+1008);
+        var pola='/'+J+'/PP/'+b.kode+'('+B.kata;
+        var urutN='ROW($A$1:INDEX($A:$A,'+k(2)+'))';
+        var kosong=function(geser){return 'ISNA(MATCH(TEXT('+urutN+geser+',"000000")&"'+pola+'*",'+area+',0))'};
+        /* rumus array (tanpa Ctrl+Shift+Enter di berkas), nilai awal ikut disimpan */
+        var arr=function(c,f,v,teks){return '<c r="'+k(c)+'" s="'+(teks?12:6)+'"'+(teks?' t="str"':'')+'><f t="array" ref="'+k(c)+'">'+xe(f)+'</f><v>'+xe(v)+'</v></c>'};
+        x+=arr(2,'MAX('+b.maks+',IF(ISNUMBER(SEARCH("'+pola+'",'+area+')),VALUE(LEFT('+area+',6)),0))',b.maks);
+        x+=rumus(3,'COUNTIF('+area+',"*'+pola+'*")',b.baris);
+        x+=arr(4,'SUM(--'+kosong('')+')',b.belum.length+b.tidak.length);
+        var sbl='IF('+urutN+'=1,FALSE,'+kosong('-1')+')', ssd='IF('+urutN+'='+k(2)+',FALSE,'+kosong('+1')+')';
+        x+=arr(5,'IF('+k(4)+'=0,"-",MID(_xlfn.TEXTJOIN("",TRUE,IF('+kosong('')+',IF('+sbl+',IF('+ssd+',"","-"&'+urutN+'),", "&'+urutN+'),"")),3,32767))',t1,true);
+      } else x+=angka(2,b.maks)+angka(3,0)+angka(4,b.belum.length+b.tidak.length)+selTeks(k(5),t1,12);
       baris=Math.max(baris,Math.ceil(t1.length/65));
       taruh(n,x);
     });
