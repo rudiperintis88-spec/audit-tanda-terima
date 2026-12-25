@@ -610,7 +610,7 @@ function ekspor(jenis,semua){
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
-  if(jenis==='xls'&&semua) nama='PP Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar);
+  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+new Date().toTimeString().slice(0,5).replace(':',''); /* akhiran = jam export (JJMM) */
   if(jenis==='xls'){
     var isi=daftar.map(sudahSerah);
     if(semua&&isi.some(function(l){return l.jenis!=='db'})) isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)});
@@ -1366,7 +1366,7 @@ function ekspor(jenis,semua){
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
-  if(jenis==='xls'&&semua) nama='PP Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar);
+  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+new Date().toTimeString().slice(0,5).replace(':',''); /* akhiran = jam export (JJMM) */
   if(jenis==='xls'){
     var isi=daftar.map(sudahSerah);
     if(semua&&isi.some(function(l){return l.jenis!=='db'})) isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)});
