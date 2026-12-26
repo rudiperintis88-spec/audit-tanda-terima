@@ -441,7 +441,7 @@ var GAYA='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xml
 '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'+
 [1,164,14,165,166].map(function(f){return '<xf numFmtId="'+f+'" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>'}).join('')+
 '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
-'<dxfs count="2"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf></dxfs></styleSheet>';
+'<dxfs count="3"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf></dxfs></styleSheet>';
 var TGL14=['stnktglmohonstnk','stnktgltrmasli','stnktgltrm_skkp','stnktgltrmplatnokendara','stnkserahtanggal'];
 function selTeks(ref,v,s){return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}
 /* Note di bawah tabel BPKB/STNK (hanya Excel), dengan rumus:
@@ -688,6 +688,8 @@ function formatRekap(k,akhir,tglKol){
   var no=1, aturan=function(area,dxf,f){return '<conditionalFormatting sqref="'+area+'"><cfRule type="expression" dxfId="'+dxf+'" priority="'+(no++)+'"><formula>'+xe(f)+'</formula></cfRule></conditionalFormatting>'};
   var x=aturan('A9:'+colL(k.length-1)+akhir,0,'$A9<>""');
   Object.keys(tglKol).forEach(function(i){var c=colL(+i); x+=aturan(c+'9:'+c+akhir,1,'AND(ISNUMBER('+c+'9),MOD('+c+'9,1)=0)')});
+  /* Lama di atas 10 hari -> kuning */
+  k.forEach(function(c,i){ if(c[2]==='lama'){var h=colL(i); x+=aturan(h+'9:'+h+akhir,2,'AND(ISNUMBER('+h+'9),'+h+'9>10)')} });
   return x;
 }
 function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
@@ -1304,7 +1306,7 @@ var GAYA='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xml
 '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'+
 [1,164,14,165,166].map(function(f){return '<xf numFmtId="'+f+'" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>'}).join('')+
 '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
-'<dxfs count="2"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf></dxfs></styleSheet>';
+'<dxfs count="3"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf></dxfs></styleSheet>';
 var TGL14=['stnktglmohonstnk','stnktgltrmasli','stnktgltrm_skkp','stnktgltrmplatnokendara','stnkserahtanggal'];
 function selTeks(ref,v,s){return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}
 /* Note di bawah tabel BPKB/STNK (hanya Excel), dengan rumus:
@@ -1551,6 +1553,8 @@ function formatRekap(k,akhir,tglKol){
   var no=1, aturan=function(area,dxf,f){return '<conditionalFormatting sqref="'+area+'"><cfRule type="expression" dxfId="'+dxf+'" priority="'+(no++)+'"><formula>'+xe(f)+'</formula></cfRule></conditionalFormatting>'};
   var x=aturan('A9:'+colL(k.length-1)+akhir,0,'$A9<>""');
   Object.keys(tglKol).forEach(function(i){var c=colL(+i); x+=aturan(c+'9:'+c+akhir,1,'AND(ISNUMBER('+c+'9),MOD('+c+'9,1)=0)')});
+  /* Lama di atas 10 hari -> kuning */
+  k.forEach(function(c,i){ if(c[2]==='lama'){var h=colL(i); x+=aturan(h+'9:'+h+akhir,2,'AND(ISNUMBER('+h+'9),'+h+'9>10)')} });
   return x;
 }
 function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
