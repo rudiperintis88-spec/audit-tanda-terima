@@ -430,16 +430,18 @@ $('cabs').onclick=function(e){var b=e.target.closest('button'); if(b){S.cab=b.da
 $('q').oninput=function(){S.q=this.value;S.page=1;gambar()};
 /* ---------- Excel mengikuti format contoh: judul, header dua baris, freeze baris 8 ---------- */
 var GAYA='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
-'<numFmts count="2"><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy\\ \\ hh:mm:ss\\ "/></numFmts>'+
+'<numFmts count="3"><numFmt numFmtId="166" formatCode="0\\ &quot;hari&quot;"/><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy\\ \\ hh:mm:ss\\ "/></numFmts>'+
 '<fonts count="5"><font><sz val="10"/><name val="Arial"/><family val="2"/></font><font><sz val="14"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="12"/><name val="Arial"/><family val="2"/></font><font><b/><sz val="10"/><name val="Arial"/><family val="2"/></font><font><b/><sz val="11"/><name val="Times New Roman"/><family val="1"/></font></fonts>'+
 '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'+
 '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>'+
-'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">'+
+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="19">'+
 [[0,0,0],[0,1,0],[0,2,0,1],[0,3,1,1],[0,4,1,1],[0,0,1],[1,0,1],[164,0,1],[14,0,1],[165,0,1]].map(function(x){return '<xf numFmtId="'+x[0]+'" fontId="'+x[1]+'" fillId="0" borderId="'+x[2]+'" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">'+(x[3]?'<alignment horizontal="center" vertical="center"/>':'<alignment vertical="top"/>')+'</xf>'}).join('')+
 ['right','left'].map(function(a){return '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="'+a+'" vertical="top"/></xf>'}).join('')+
 '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'+
 '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'+
-'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+[1,164,14,165,166].map(function(f){return '<xf numFmtId="'+f+'" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>'}).join('')+
+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
+'<dxfs count="2"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf></dxfs></styleSheet>';
 var TGL14=['stnktglmohonstnk','stnktgltrmasli','stnktgltrm_skkp','stnktgltrmplatnokendara','stnkserahtanggal'];
 function selTeks(ref,v,s){return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}
 /* Note di bawah tabel BPKB/STNK (hanya Excel), dengan rumus:
@@ -492,8 +494,30 @@ function lembarXml(L){
     if(j-i>1) gabung.push(colL(i)+'7:'+colL(j-1)+'7'); i=j;
   }
   baris(7,h7,12.75); baris(8,h8,13);
+  var R=L.rumus, bantuT=colL(k.length+1), tglKol={};
   L.rows.forEach(function(r,n){
     var x='', no=n+9;
+    if(R){
+      var asal=R.baris[n], p='$'+bantuT+no;
+      k.forEach(function(c,i){
+        if(c[2]==='lama'){ /* hari sejak Tgl Serah sampai hari ini */
+          var sel='$'+colL(R.serah)+no, h=r[i];
+          x+='<c r="'+colL(i)+no+'" s="18"'+(h===''?' t="str"':'')+'><f>'+xe('IF(ISNUMBER('+sel+'),TODAY()-INT('+sel+'),"")')+'</f><v>'+h+'</v></c>'; return;
+        }
+        var ref=colL(i)+no, v=String((r.asli||r)[i]==null?'':(r.asli||r)[i]), pj=v.length;
+        var sumber="INDEX('"+R.nama.replace(/'/g,"''")+"'!$"+colL(i)+':$'+colL(i)+','+p+')';
+        var f=c[2]==='no'?'IF('+p+'="","",'+(n+1)+')':'IF('+p+'="","",IF('+sumber+'="","",'+sumber+'))';
+        var gaya=c[2]==='no'?14:0, tipe=' t="str"', nilai=asal?v:'';
+        var m=c[3]&&v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?$/);
+        if(c[2]==='no'){ if(asal){nilai=n+1; tipe=''} }
+        else if(c[3]){ gaya=17; tglKol[i]=1; if(m){ nilai=(Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0))-Date.UTC(1899,11,30))/864e5; tipe=''; pj=20 } }
+        x+='<c r="'+ref+'" s="'+gaya+'"'+tipe+'><f>'+xe(f)+'</f><v>'+xe(String(nilai))+'</v></c>';
+        if(pj+3>lebar[i]) lebar[i]=pj+3;
+      });
+      /* kolom bantu (tersembunyi): nomor baris di sheet asal, sudah terurut (satu rumus array untuk semua baris) */
+      x+='<c r="'+bantuT+no+'"'+(asal?'':' t="str"')+'>'+(n?'':'<f t="array" ref="'+bantuT+'9:'+bantuT+(L.rows.length+8)+'">'+xe(R.urut)+'</f>')+'<v>'+(asal||'')+'</v></c>';
+      baris(no,x); return;
+    }
     k.forEach(function(c,i){
       var ref=colL(i)+no, v=c[2]==='no'?n+1:String((r.asli||r)[i]==null?'':(r.asli||r)[i]), pj=String(v).length;
       if(c[2]==='no') x+='<c r="'+ref+'" s="6"><v>'+v+'</v></c>';
@@ -513,7 +537,7 @@ function lembarXml(L){
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="8" topLeftCell="A9" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A9" sqref="A9"/></sheetView></sheetViews>'+
     '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
-    '<sheetData>'+rows.join('')+(note?note.baris:'')+'</sheetData><mergeCells count="'+gabung.length+'">'+gabung.map(function(a){return '<mergeCell ref="'+a+'"/>'}).join('')+'</mergeCells>'+
+    '<sheetData>'+rows.join('')+(note?note.baris:'')+'</sheetData><mergeCells count="'+gabung.length+'">'+gabung.map(function(a){return '<mergeCell ref="'+a+'"/>'}).join('')+'</mergeCells>'+(R?formatRekap(k,L.rows.length+8,tglKol):'')+
     '<pageMargins left="0" right="0" top="0" bottom="0" header="0" footer="0"/><pageSetup paperSize="8" orientation="landscape"/></worksheet>';
 }
 function buatBuku(daftar){
@@ -632,15 +656,41 @@ function rekapXml(semua,hasil,cab,alamat){
     '<sheetFormatPr defaultRowHeight="13.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join('')+'</cols>'+
     '<sheetData>'+rows.join('')+'</sheetData><pageMargins left="0.2" right="0.2" top="0.3" bottom="0.3" header="0" footer="0"/><pageSetup paperSize="8" orientation="landscape" fitToHeight="0"/></worksheet>';
 }
-/* Sheet "Rekap BPKB" / "Rekap STNK": tabel hanya berisi unit yang masuk Note (No mulai dari 1), Note di bawahnya. */
+/* Sheet "Rekap BPKB" / "Rekap STNK": tabel hanya unit yang masuk Note (No mulai dari 1), Note di bawahnya.
+   Tabelnya rumus ke sheet BPKB/STNK, jadi bertambah/berkurang sendiri. Ada 30 baris cadangan. */
 function rekapData(L){
   var ket=-1; L.kol.forEach(function(c,i){if(ket<0&&c[1]==='Keterangan'&&c[2].charAt(0)==='@') ket=i});
-  if(ket<0) return null;
-  var rows=L.rows.filter(function(r){var x=String((r.asli||r)[ket]==null?'':(r.asli||r)[ket]).trim(); return x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))});
-  if(!rows.length) return null;
+  var spv=kolom(L.kol,'#spv'), sales=kolom(L.kol,'#sales'), serah=kolom(L.kol,L.jenis.toLowerCase()+'serahtanggal');
+  if(ket<0||spv<0||sales<0||serah<0||!L.rows.length) return null;
+  var isi=function(r,i){var v=(r.asli||r)[i]; return v==null?'':String(v).trim()};
+  var nama=function(x){return x.slice(x.indexOf('=')+1).trim().toLowerCase()};
+  var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
+  var banding=function(a,b){return a<b?-1:a>b?1:0};
+  var pilih=[];
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
+  /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
+  pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
+  var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
+  var rows=pilih.map(function(p){var v=(p.r.asli||p.r).slice(), w=waktu(p.r); while(v.length<L.kol.length) v.push(''); v.push(w<9e15?Math.round((hariIni-Math.floor(w/864e5)*864e5)/864e5):''); return v});
+  for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
+  /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
+  var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN('+t+')>1)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
+  var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
-  baru.nama='Rekap '+L.jenis; baru.rows=rows; return baru;
+  baru.nama='Rekap '+L.jenis; baru.rows=rows; baru.kol=L.kol.concat([['','Lama (Hari)','lama']]);
+  baru.rumus={nama:L.nama,baris:pilih.map(function(p){return p.asal}),serah:serah,urut:urut};
+  return baru;
 }
+/* garis tabel hanya pada baris yang berisi; tanggal tanpa jam tidak ditampilkan 00:00:00 */
+function formatRekap(k,akhir,tglKol){
+  var no=1, aturan=function(area,dxf,f){return '<conditionalFormatting sqref="'+area+'"><cfRule type="expression" dxfId="'+dxf+'" priority="'+(no++)+'"><formula>'+xe(f)+'</formula></cfRule></conditionalFormatting>'};
+  var x=aturan('A9:'+colL(k.length-1)+akhir,0,'$A9<>""');
+  Object.keys(tglKol).forEach(function(i){var c=colL(+i); x+=aturan(c+'9:'+c+akhir,1,'AND(ISNUMBER('+c+'9),MOD('+c+'9,1)=0)')});
+  return x;
+}
+function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
   return window.parent.__semuaLembar?window.parent.__semuaLembar(S.cab):[];
@@ -650,7 +700,7 @@ function ekspor(jenis,semua){
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
-  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+new Date().toTimeString().slice(0,5).replace(':',''); /* akhiran = jam export (JJMM) */
+  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
   if(jenis==='xls'){
     var isi=daftar.map(sudahSerah);
     if(semua&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
@@ -1243,16 +1293,18 @@ $('cabs').onclick=function(e){var b=e.target.closest('button'); if(b){S.cab=b.da
 $('q').oninput=function(){S.q=this.value;S.page=1;gambar()};
 /* ---------- Excel mengikuti format contoh: judul, header dua baris, freeze baris 8 ---------- */
 var GAYA='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
-'<numFmts count="2"><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy\\ \\ hh:mm:ss\\ "/></numFmts>'+
+'<numFmts count="3"><numFmt numFmtId="166" formatCode="0\\ &quot;hari&quot;"/><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy\\ \\ hh:mm:ss\\ "/></numFmts>'+
 '<fonts count="5"><font><sz val="10"/><name val="Arial"/><family val="2"/></font><font><sz val="14"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="12"/><name val="Arial"/><family val="2"/></font><font><b/><sz val="10"/><name val="Arial"/><family val="2"/></font><font><b/><sz val="11"/><name val="Times New Roman"/><family val="1"/></font></fonts>'+
 '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'+
 '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>'+
-'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">'+
+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="19">'+
 [[0,0,0],[0,1,0],[0,2,0,1],[0,3,1,1],[0,4,1,1],[0,0,1],[1,0,1],[164,0,1],[14,0,1],[165,0,1]].map(function(x){return '<xf numFmtId="'+x[0]+'" fontId="'+x[1]+'" fillId="0" borderId="'+x[2]+'" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">'+(x[3]?'<alignment horizontal="center" vertical="center"/>':'<alignment vertical="top"/>')+'</xf>'}).join('')+
 ['right','left'].map(function(a){return '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="'+a+'" vertical="top"/></xf>'}).join('')+
 '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'+
 '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'+
-'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+[1,164,14,165,166].map(function(f){return '<xf numFmtId="'+f+'" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>'}).join('')+
+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
+'<dxfs count="2"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf></dxfs></styleSheet>';
 var TGL14=['stnktglmohonstnk','stnktgltrmasli','stnktgltrm_skkp','stnktgltrmplatnokendara','stnkserahtanggal'];
 function selTeks(ref,v,s){return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}
 /* Note di bawah tabel BPKB/STNK (hanya Excel), dengan rumus:
@@ -1305,8 +1357,30 @@ function lembarXml(L){
     if(j-i>1) gabung.push(colL(i)+'7:'+colL(j-1)+'7'); i=j;
   }
   baris(7,h7,12.75); baris(8,h8,13);
+  var R=L.rumus, bantuT=colL(k.length+1), tglKol={};
   L.rows.forEach(function(r,n){
     var x='', no=n+9;
+    if(R){
+      var asal=R.baris[n], p='$'+bantuT+no;
+      k.forEach(function(c,i){
+        if(c[2]==='lama'){ /* hari sejak Tgl Serah sampai hari ini */
+          var sel='$'+colL(R.serah)+no, h=r[i];
+          x+='<c r="'+colL(i)+no+'" s="18"'+(h===''?' t="str"':'')+'><f>'+xe('IF(ISNUMBER('+sel+'),TODAY()-INT('+sel+'),"")')+'</f><v>'+h+'</v></c>'; return;
+        }
+        var ref=colL(i)+no, v=String((r.asli||r)[i]==null?'':(r.asli||r)[i]), pj=v.length;
+        var sumber="INDEX('"+R.nama.replace(/'/g,"''")+"'!$"+colL(i)+':$'+colL(i)+','+p+')';
+        var f=c[2]==='no'?'IF('+p+'="","",'+(n+1)+')':'IF('+p+'="","",IF('+sumber+'="","",'+sumber+'))';
+        var gaya=c[2]==='no'?14:0, tipe=' t="str"', nilai=asal?v:'';
+        var m=c[3]&&v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?$/);
+        if(c[2]==='no'){ if(asal){nilai=n+1; tipe=''} }
+        else if(c[3]){ gaya=17; tglKol[i]=1; if(m){ nilai=(Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0))-Date.UTC(1899,11,30))/864e5; tipe=''; pj=20 } }
+        x+='<c r="'+ref+'" s="'+gaya+'"'+tipe+'><f>'+xe(f)+'</f><v>'+xe(String(nilai))+'</v></c>';
+        if(pj+3>lebar[i]) lebar[i]=pj+3;
+      });
+      /* kolom bantu (tersembunyi): nomor baris di sheet asal, sudah terurut (satu rumus array untuk semua baris) */
+      x+='<c r="'+bantuT+no+'"'+(asal?'':' t="str"')+'>'+(n?'':'<f t="array" ref="'+bantuT+'9:'+bantuT+(L.rows.length+8)+'">'+xe(R.urut)+'</f>')+'<v>'+(asal||'')+'</v></c>';
+      baris(no,x); return;
+    }
     k.forEach(function(c,i){
       var ref=colL(i)+no, v=c[2]==='no'?n+1:String((r.asli||r)[i]==null?'':(r.asli||r)[i]), pj=String(v).length;
       if(c[2]==='no') x+='<c r="'+ref+'" s="6"><v>'+v+'</v></c>';
@@ -1326,7 +1400,7 @@ function lembarXml(L){
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="8" topLeftCell="A9" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A9" sqref="A9"/></sheetView></sheetViews>'+
     '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
-    '<sheetData>'+rows.join('')+(note?note.baris:'')+'</sheetData><mergeCells count="'+gabung.length+'">'+gabung.map(function(a){return '<mergeCell ref="'+a+'"/>'}).join('')+'</mergeCells>'+
+    '<sheetData>'+rows.join('')+(note?note.baris:'')+'</sheetData><mergeCells count="'+gabung.length+'">'+gabung.map(function(a){return '<mergeCell ref="'+a+'"/>'}).join('')+'</mergeCells>'+(R?formatRekap(k,L.rows.length+8,tglKol):'')+
     '<pageMargins left="0" right="0" top="0" bottom="0" header="0" footer="0"/><pageSetup paperSize="8" orientation="landscape"/></worksheet>';
 }
 function buatBuku(daftar){
@@ -1445,15 +1519,41 @@ function rekapXml(semua,hasil,cab,alamat){
     '<sheetFormatPr defaultRowHeight="13.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join('')+'</cols>'+
     '<sheetData>'+rows.join('')+'</sheetData><pageMargins left="0.2" right="0.2" top="0.3" bottom="0.3" header="0" footer="0"/><pageSetup paperSize="8" orientation="landscape" fitToHeight="0"/></worksheet>';
 }
-/* Sheet "Rekap BPKB" / "Rekap STNK": tabel hanya berisi unit yang masuk Note (No mulai dari 1), Note di bawahnya. */
+/* Sheet "Rekap BPKB" / "Rekap STNK": tabel hanya unit yang masuk Note (No mulai dari 1), Note di bawahnya.
+   Tabelnya rumus ke sheet BPKB/STNK, jadi bertambah/berkurang sendiri. Ada 30 baris cadangan. */
 function rekapData(L){
   var ket=-1; L.kol.forEach(function(c,i){if(ket<0&&c[1]==='Keterangan'&&c[2].charAt(0)==='@') ket=i});
-  if(ket<0) return null;
-  var rows=L.rows.filter(function(r){var x=String((r.asli||r)[ket]==null?'':(r.asli||r)[ket]).trim(); return x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))});
-  if(!rows.length) return null;
+  var spv=kolom(L.kol,'#spv'), sales=kolom(L.kol,'#sales'), serah=kolom(L.kol,L.jenis.toLowerCase()+'serahtanggal');
+  if(ket<0||spv<0||sales<0||serah<0||!L.rows.length) return null;
+  var isi=function(r,i){var v=(r.asli||r)[i]; return v==null?'':String(v).trim()};
+  var nama=function(x){return x.slice(x.indexOf('=')+1).trim().toLowerCase()};
+  var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
+  var banding=function(a,b){return a<b?-1:a>b?1:0};
+  var pilih=[];
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
+  /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
+  pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
+  var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
+  var rows=pilih.map(function(p){var v=(p.r.asli||p.r).slice(), w=waktu(p.r); while(v.length<L.kol.length) v.push(''); v.push(w<9e15?Math.round((hariIni-Math.floor(w/864e5)*864e5)/864e5):''); return v});
+  for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
+  /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
+  var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN('+t+')>1)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
+  var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
-  baru.nama='Rekap '+L.jenis; baru.rows=rows; return baru;
+  baru.nama='Rekap '+L.jenis; baru.rows=rows; baru.kol=L.kol.concat([['','Lama (Hari)','lama']]);
+  baru.rumus={nama:L.nama,baris:pilih.map(function(p){return p.asal}),serah:serah,urut:urut};
+  return baru;
 }
+/* garis tabel hanya pada baris yang berisi; tanggal tanpa jam tidak ditampilkan 00:00:00 */
+function formatRekap(k,akhir,tglKol){
+  var no=1, aturan=function(area,dxf,f){return '<conditionalFormatting sqref="'+area+'"><cfRule type="expression" dxfId="'+dxf+'" priority="'+(no++)+'"><formula>'+xe(f)+'</formula></cfRule></conditionalFormatting>'};
+  var x=aturan('A9:'+colL(k.length-1)+akhir,0,'$A9<>""');
+  Object.keys(tglKol).forEach(function(i){var c=colL(+i); x+=aturan(c+'9:'+c+akhir,1,'AND(ISNUMBER('+c+'9),MOD('+c+'9,1)=0)')});
+  return x;
+}
+function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
   return window.parent.__semuaLembar?window.parent.__semuaLembar(S.cab):[];
@@ -1463,7 +1563,7 @@ function ekspor(jenis,semua){
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
-  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+new Date().toTimeString().slice(0,5).replace(':',''); /* akhiran = jam export (JJMM) */
+  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
   if(jenis==='xls'){
     var isi=daftar.map(sudahSerah);
     if(semua&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
