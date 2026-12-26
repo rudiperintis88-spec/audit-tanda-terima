@@ -454,9 +454,9 @@ function noteXml(L){
       serah=idx(st?'stnkserahtanggal':'bpkbserahtanggal'), sales=idx('#sales'), spv=idx('#spv'), leas=idx('leasing');
   if(!n||ket<0) return null;
   var area='$'+colL(ket)+'$9:$'+colL(ket)+'$'+akhir, t='TRIM('+area+')';
-  var syarat='(LEN('+t+')>1)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
   var isi=function(r,i){var v=i<0?'':(r.asli||r)[i]; return v==null?'':String(v).trim()};
-  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) cocok.push(j)});
+  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) cocok.push(j)});
   var bantu=colL(k.length+1), mulai=akhir+3, baris=[];
   var rumusSel=function(ref,rumus,nilai,gaya){
     return '<c r="'+ref+'" s="'+gaya+'"'+(typeof nilai==='number'?'':' t="str"')+'><f>'+xe(rumus)+'</f><v>'+xe(String(nilai))+'</v></c>';
@@ -470,14 +470,14 @@ function noteXml(L){
     var rTgl=sel(serah), teksTgl='IF('+rTgl+'="","-",IF(ISNUMBER('+rTgl+'),TEXT('+rTgl+',"dd/mm/yyyy")&IF(MOD('+rTgl+',1)>0," "&TEXT('+rTgl+',"hh:mm:ss"),""),'+rTgl+'))';
     var rumus='"'+L.jenis+' a/n "&'+rapi(nm)+'&" ("&'+rapi(pol)+'&") Tanggal Serah "&'+teksTgl;
     rumus+=st?'&" Via "&IF('+rapi(via)+'="","",'+rapi(via)+'&" ")&"Salesman a/n "&'+rapi(sales)+'&" Supervisor a/n "&'+rapi(spv):'&" Leasing "&'+rapi(leas);
-    rumus+='&" ("&'+rapi(ket)+'&")"';
+    rumus+='&" ("&IF('+rapi(ket)+'="","-",'+rapi(ket)+')&")"';
     var nilai='';
     if(ada){
       var rp=function(i){return isi(r,i).replace(/ +/g,' ')};
-      nilai=L.jenis+' a/n '+rp(nm)+' ('+rp(pol)+') Tanggal Serah '+(rp(serah).replace(/^(\d{1,2})\/(\d{1,2})\//,function(_,d,b){return ('0'+d).slice(-2)+'/'+('0'+b).slice(-2)+'/'})||'-')+(st?' Via '+(rp(via)?rp(via)+' ':'')+'Salesman a/n '+rp(sales)+' Supervisor a/n '+rp(spv):' Leasing '+rp(leas))+' ('+rp(ket)+')';
+      nilai=L.jenis+' a/n '+rp(nm)+' ('+rp(pol)+') Tanggal Serah '+(rp(serah).replace(/^(\d{1,2})\/(\d{1,2})\//,function(_,d,b){return ('0'+d).slice(-2)+'/'+('0'+b).slice(-2)+'/'})||'-')+(st?' Via '+(rp(via)?rp(via)+' ':'')+'Salesman a/n '+rp(sales)+' Supervisor a/n '+rp(spv):' Leasing '+rp(leas))+' ('+(rp(ket)||'-')+')';
     }
     baris.push('<row r="'+br+'">'+rumusSel('A'+br,'IF('+p+'="","",INDEX($A:$A,'+p+'))',ada?j+1:'',10)+rumusSel('B'+br,'IF('+p+'="","",'+rumus+')',nilai,11)+
-      rumusSel(bantu+br,'IFERROR(_xlfn.AGGREGATE(15,6,ROW('+area+')/('+syarat+'),'+(m+1)+'),"")',ada?j+9:'',0)+'</row>');
+      '<c r="'+bantu+br+'"'+(ada?'':' t="str"')+'>'+(m?'':'<f t="array" ref="'+bantu+br+':'+bantu+(mulai+cocok.length+30)+'">'+xe('IFERROR(SMALL(IF('+syarat+',ROW('+area+')),ROW($A$1:$A$'+(cocok.length+30)+')),"")')+'</f>')+'<v>'+(ada?j+9:'')+'</v></c></row>');
   }
   return {baris:baris.join(''),kolom:k.length+2};
 }
@@ -667,7 +667,7 @@ function rekapData(L){
   var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
   var banding=function(a,b){return a<b?-1:a>b?1:0};
   var pilih=[];
-  L.rows.forEach(function(r,j){var x=isi(r,ket); if(x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
   /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
   pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
   var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
@@ -675,7 +675,7 @@ function rekapData(L){
   for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
   /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
   var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
-  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN('+t+')>1)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
   var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
   var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
@@ -1319,9 +1319,9 @@ function noteXml(L){
       serah=idx(st?'stnkserahtanggal':'bpkbserahtanggal'), sales=idx('#sales'), spv=idx('#spv'), leas=idx('leasing');
   if(!n||ket<0) return null;
   var area='$'+colL(ket)+'$9:$'+colL(ket)+'$'+akhir, t='TRIM('+area+')';
-  var syarat='(LEN('+t+')>1)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
   var isi=function(r,i){var v=i<0?'':(r.asli||r)[i]; return v==null?'':String(v).trim()};
-  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) cocok.push(j)});
+  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) cocok.push(j)});
   var bantu=colL(k.length+1), mulai=akhir+3, baris=[];
   var rumusSel=function(ref,rumus,nilai,gaya){
     return '<c r="'+ref+'" s="'+gaya+'"'+(typeof nilai==='number'?'':' t="str"')+'><f>'+xe(rumus)+'</f><v>'+xe(String(nilai))+'</v></c>';
@@ -1335,14 +1335,14 @@ function noteXml(L){
     var rTgl=sel(serah), teksTgl='IF('+rTgl+'="","-",IF(ISNUMBER('+rTgl+'),TEXT('+rTgl+',"dd/mm/yyyy")&IF(MOD('+rTgl+',1)>0," "&TEXT('+rTgl+',"hh:mm:ss"),""),'+rTgl+'))';
     var rumus='"'+L.jenis+' a/n "&'+rapi(nm)+'&" ("&'+rapi(pol)+'&") Tanggal Serah "&'+teksTgl;
     rumus+=st?'&" Via "&IF('+rapi(via)+'="","",'+rapi(via)+'&" ")&"Salesman a/n "&'+rapi(sales)+'&" Supervisor a/n "&'+rapi(spv):'&" Leasing "&'+rapi(leas);
-    rumus+='&" ("&'+rapi(ket)+'&")"';
+    rumus+='&" ("&IF('+rapi(ket)+'="","-",'+rapi(ket)+')&")"';
     var nilai='';
     if(ada){
       var rp=function(i){return isi(r,i).replace(/ +/g,' ')};
-      nilai=L.jenis+' a/n '+rp(nm)+' ('+rp(pol)+') Tanggal Serah '+(rp(serah).replace(/^(\d{1,2})\/(\d{1,2})\//,function(_,d,b){return ('0'+d).slice(-2)+'/'+('0'+b).slice(-2)+'/'})||'-')+(st?' Via '+(rp(via)?rp(via)+' ':'')+'Salesman a/n '+rp(sales)+' Supervisor a/n '+rp(spv):' Leasing '+rp(leas))+' ('+rp(ket)+')';
+      nilai=L.jenis+' a/n '+rp(nm)+' ('+rp(pol)+') Tanggal Serah '+(rp(serah).replace(/^(\d{1,2})\/(\d{1,2})\//,function(_,d,b){return ('0'+d).slice(-2)+'/'+('0'+b).slice(-2)+'/'})||'-')+(st?' Via '+(rp(via)?rp(via)+' ':'')+'Salesman a/n '+rp(sales)+' Supervisor a/n '+rp(spv):' Leasing '+rp(leas))+' ('+(rp(ket)||'-')+')';
     }
     baris.push('<row r="'+br+'">'+rumusSel('A'+br,'IF('+p+'="","",INDEX($A:$A,'+p+'))',ada?j+1:'',10)+rumusSel('B'+br,'IF('+p+'="","",'+rumus+')',nilai,11)+
-      rumusSel(bantu+br,'IFERROR(_xlfn.AGGREGATE(15,6,ROW('+area+')/('+syarat+'),'+(m+1)+'),"")',ada?j+9:'',0)+'</row>');
+      '<c r="'+bantu+br+'"'+(ada?'':' t="str"')+'>'+(m?'':'<f t="array" ref="'+bantu+br+':'+bantu+(mulai+cocok.length+30)+'">'+xe('IFERROR(SMALL(IF('+syarat+',ROW('+area+')),ROW($A$1:$A$'+(cocok.length+30)+')),"")')+'</f>')+'<v>'+(ada?j+9:'')+'</v></c></row>');
   }
   return {baris:baris.join(''),kolom:k.length+2};
 }
@@ -1532,7 +1532,7 @@ function rekapData(L){
   var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
   var banding=function(a,b){return a<b?-1:a>b?1:0};
   var pilih=[];
-  L.rows.forEach(function(r,j){var x=isi(r,ket); if(x.length>1&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
   /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
   pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
   var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
@@ -1540,7 +1540,7 @@ function rekapData(L){
   for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
   /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
   var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
-  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN('+t+')>1)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
   var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
   var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
