@@ -444,6 +444,9 @@ var GAYA='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xml
 '<dxfs count="3"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf></dxfs></styleSheet>';
 var TGL14=['stnktglmohonstnk','stnktgltrmasli','stnktgltrm_skkp','stnktgltrmplatnokendara','stnkserahtanggal'];
 function selTeks(ref,v,s){return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}
+/* hanya Keterangan dalam daftar ini yang dianggap sudah lengkap; selain itu (termasuk kosong / -) masuk Note dan Rekap */
+var LENGKAP=['Fisik Tanda Terima STNK Ada','Fisik Tanda Terima STNK Manual Ada','Fisik Tanda Terima STNK Fotocopy Ada','Fisik Tanda Terima BPKB Ada','Fisik Tanda Terima STNK Manual Print Ada','Fisik Tanda Terima STNK Fotokopi Ada'];
+function sudahLengkap(x){var t=String(x).replace(/ +/g,' ').trim().toLowerCase(); return LENGKAP.some(function(v){return v.toLowerCase()===t})}
 /* Note di bawah tabel BPKB/STNK (hanya Excel), dengan rumus:
    unit yang Keterangan-nya terisi selain "Fisik Tanda Terima ... Ada". Ikut berubah bila Keterangan diedit. */
 function noteXml(L){
@@ -454,9 +457,9 @@ function noteXml(L){
       serah=idx(st?'stnkserahtanggal':'bpkbserahtanggal'), sales=idx('#sales'), spv=idx('#spv'), leas=idx('leasing');
   if(!n||ket<0) return null;
   var area='$'+colL(ket)+'$9:$'+colL(ket)+'$'+akhir, t='TRIM('+area+')';
-  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var isi=function(r,i){var v=i<0?'':(r.asli||r)[i]; return v==null?'':String(v).trim()};
-  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) cocok.push(j)});
+  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) cocok.push(j)});
   var bantu=colL(k.length+1), mulai=akhir+3, baris=[];
   var rumusSel=function(ref,rumus,nilai,gaya){
     return '<c r="'+ref+'" s="'+gaya+'"'+(typeof nilai==='number'?'':' t="str"')+'><f>'+xe(rumus)+'</f><v>'+xe(String(nilai))+'</v></c>';
@@ -667,7 +670,7 @@ function rekapData(L){
   var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
   var banding=function(a,b){return a<b?-1:a>b?1:0};
   var pilih=[];
-  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) pilih.push({r:r,asal:j+9})});
   /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
   pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
   var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
@@ -675,7 +678,7 @@ function rekapData(L){
   for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
   /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
   var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
-  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
   var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
@@ -1309,6 +1312,9 @@ var GAYA='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xml
 '<dxfs count="3"><dxf><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></dxf><dxf><numFmt numFmtId="164" formatCode="\\ dd/mm/yyyy"/></dxf><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf></dxfs></styleSheet>';
 var TGL14=['stnktglmohonstnk','stnktgltrmasli','stnktgltrm_skkp','stnktgltrmplatnokendara','stnkserahtanggal'];
 function selTeks(ref,v,s){return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}
+/* hanya Keterangan dalam daftar ini yang dianggap sudah lengkap; selain itu (termasuk kosong / -) masuk Note dan Rekap */
+var LENGKAP=['Fisik Tanda Terima STNK Ada','Fisik Tanda Terima STNK Manual Ada','Fisik Tanda Terima STNK Fotocopy Ada','Fisik Tanda Terima BPKB Ada','Fisik Tanda Terima STNK Manual Print Ada','Fisik Tanda Terima STNK Fotokopi Ada'];
+function sudahLengkap(x){var t=String(x).replace(/ +/g,' ').trim().toLowerCase(); return LENGKAP.some(function(v){return v.toLowerCase()===t})}
 /* Note di bawah tabel BPKB/STNK (hanya Excel), dengan rumus:
    unit yang Keterangan-nya terisi selain "Fisik Tanda Terima ... Ada". Ikut berubah bila Keterangan diedit. */
 function noteXml(L){
@@ -1319,9 +1325,9 @@ function noteXml(L){
       serah=idx(st?'stnkserahtanggal':'bpkbserahtanggal'), sales=idx('#sales'), spv=idx('#spv'), leas=idx('leasing');
   if(!n||ket<0) return null;
   var area='$'+colL(ket)+'$9:$'+colL(ket)+'$'+akhir, t='TRIM('+area+')';
-  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var isi=function(r,i){var v=i<0?'':(r.asli||r)[i]; return v==null?'':String(v).trim()};
-  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) cocok.push(j)});
+  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) cocok.push(j)});
   var bantu=colL(k.length+1), mulai=akhir+3, baris=[];
   var rumusSel=function(ref,rumus,nilai,gaya){
     return '<c r="'+ref+'" s="'+gaya+'"'+(typeof nilai==='number'?'':' t="str"')+'><f>'+xe(rumus)+'</f><v>'+xe(String(nilai))+'</v></c>';
@@ -1532,7 +1538,7 @@ function rekapData(L){
   var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
   var banding=function(a,b){return a<b?-1:a>b?1:0};
   var pilih=[];
-  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!(/^fisik tanda terima/i.test(x)&&/ada$/i.test(x))) pilih.push({r:r,asal:j+9})});
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) pilih.push({r:r,asal:j+9})});
   /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
   pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
   var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
@@ -1540,7 +1546,7 @@ function rekapData(L){
   for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
   /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
   var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
-  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-(LEFT('+t+',18)="Fisik Tanda Terima")*(RIGHT('+t+',3)="Ada"))';
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
   var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
