@@ -269,7 +269,7 @@ async function bacaDua(id,sheet){
     var t=key(a[c]), u=key(b[c]); if(t) grup=t; else if(!u) grup='';
     var kk=u?grup+u:t; if(kk){ (idx[kk]=idx[kk]||[]).push(c); akhir=c }
   }
-  var rows=r[1].filter(function(x){return /^\d+([.,]\d{3})*$/.test(txt(x[0]))&&txt(x[1])});
+  var rows=r[1].filter(function(x){return /^\d+([.,]\d{3})*$/.test(txt(x[0]))&&txt(x[(idx['stnka/n']||[1])[0]])});
   var per=''; head.forEach(function(x){x.forEach(function(v){if(!per&&/^\s*Per\b/.test(v)) per=txt(v)})});
   var alamat=''; head.forEach(function(x){x.forEach(function(v){if(!alamat&&/^\s*JL[\. ]/i.test(v)) alamat=txt(v)})});
   return {idx:idx,rows:rows,akhir:akhir,per:per,sheet:sheet,alamat:alamat};
@@ -283,15 +283,15 @@ async function muatData(){
   var m=r[0], v=r[1], h=(v[0]||[]).map(key);
   var cari=function(n){var i=h.indexOf(n); if(i<0) throw new Error('judul kolom tidak ditemukan di sheet Data: '+n); return i};
   ['no','stnka/n','norangka','no.bast',TERIMA].forEach(function(n){if(!m.idx[n]) throw new Error('judul kolom tidak ditemukan di sheet Data Mentah: '+n)});
-  var cb=cari('bast'),cr=cari('no.chassis'),cd=cari('divisi'),cf=cari('fakturno'),cl=cari('leasing'),cs=cari('salesman'),cv=cari('supervisor');
+  var cb=cari('bast'),cr=cari('no.chassis'),cd=cari('divisi'),cf=cari('fakturno'),cl=cari('leasing'),cs=cari('salesman'),cv=cari('supervisor'), cn=h.indexOf('nama');
   var rb=new Map(), rr=new Map();
   v.slice(1).forEach(function(x){
-    var d={div:txt(x[cd]).toLowerCase(),f:txt(x[cf]),l:txt(x[cl]),s:txt(x[cs]),v:txt(x[cv])};
+    var d={div:txt(x[cd]).toLowerCase(),f:txt(x[cf]),l:txt(x[cl]),s:txt(x[cs]),v:txt(x[cv]),n:cn<0?'':txt(x[cn])};
     if(key(x[cb])) rb.set(key(x[cb]),d); if(key(x[cr])) rr.set(key(x[cr]),d);
   });
   var gm=function(x,n){return m.idx[n]?txt(x[m.idx[n][0]]):''};
   var ref=function(x){return rb.get(key(gm(x,'no.bast')))||rr.get(key(gm(x,'norangka')))||{}};
-  var baris=function(x){var d=ref(x), o={'#faktur':d.f,'#leasing':d.l,'#sales':d.s,'#spv':d.v}; Object.keys(m.idx).forEach(function(n){o[n]=gm(x,n)});
+  var baris=function(x){var d=ref(x), o={'#faktur':d.f,'#leasing':d.l,'#sales':d.s,'#spv':d.v,'#nama':d.n}; Object.keys(m.idx).forEach(function(n){o[n]=gm(x,n)});
     if(/retur/i.test((o.keterangan||'')+' '+(o.keteranganretur||''))) o['#faktur']=o['#leasing']=o['#sales']=o['#spv']=''; /* unit retur: data hanya sampai Keterangan Retur */
     return o};
   var dua=new Map(), satuR=new Map(), satuB=new Map();
@@ -328,14 +328,14 @@ async function muatData(){
       var a=key(g(x,'norangka')), b=key(g(x,'no.bast'));
       var y=dua.get(a+'|'+b)||(a&&satuR.get(a))||(b&&satuB.get(b)), o;
       if(y){o=baris(y);pakai.add(y)}
-      else{o={'#faktur':g(x,'no.faktur'),'#leasing':g(x,'penjualanleasing'),'#sales':g(x,'salesman',true),'#spv':g(x,'supervisor')}; Object.keys(lama.idx).forEach(function(k){o[k]=g(x,k)}); o.keterangan=''}
+      else{o={'#faktur':g(x,'no.faktur'),'#leasing':g(x,'penjualanleasing'),'#sales':g(x,'salesman',true),'#spv':g(x,'supervisor')}; Object.keys(lama.idx).forEach(function(k){o[k]=g(x,k)}); o.keterangan=''; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n}
       pos.forEach(function(p,i){o['@'+i]=p<0?'':txt(x[p])});
       o['@extra']=Array.from(new Set(bebas.map(function(c){return txt(x[c])}).filter(Boolean))).join(' | ');
       return o;
     });
     milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)&&(!lamaGatsu(y)||belum(y,JENIS.toLowerCase()))) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
-    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; return r})};
+    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; r.nama=o['#nama']; return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
     /* unit dari link: kalau sudah ada di data sistem diabaikan; kalau ada di Data Mentah dipakai data Data Mentah */
     var tambah=[];
@@ -348,13 +348,21 @@ async function muatData(){
           var k=key(gl(x,'norangka')); if(!k||sudah.has(k)||lain.has(k)) return;
           var y=satuR.get(k), o;
           if(y){ var d=ref(y).div; if(d&&d.indexOf('gatsu')<0) return; o=baris(y) }
-          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan='' }
+          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan=''; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n }
           MANUAL.forEach(function(n,i){var a=L.idx[key(n)]; o['@'+i]=a?txt(x[a[0]]):''});
           if(/retur/i.test(MANUAL.map(function(n,i){return o['@'+i]}).join(' '))) return;
           if(!terisi(o[J+'terimatanggal'])||terisi(o[J+'serahtanggal'])) return;
           sudah.add(k); o._otr=t.otr; tambah.push(o);
         });
       });
+    }
+    if(cab==='Gatsu'){ /* Customer Nama yang tidak ada di sheet Data diambil dari link */
+      var namaLink=new Map();
+      tambahan.forEach(function(t){
+        var cn=Object.keys(t.L.idx).filter(function(k){return /customernama$/.test(k)})[0], nr=t.L.idx['norangka']; if(!cn||!nr) return;
+        t.L.rows.forEach(function(x){var k=key(txt(x[nr[0]])), v=txt(x[t.L.idx[cn][0]]); if(k&&v) namaLink.set(k,v)});
+      });
+      rep.concat(tambah).forEach(function(o){if(!o['#nama']) o['#nama']=namaLink.get(key(o.norangka))||''});
     }
     var tambahRows=susun(tambah,kol); tambahRows.forEach(function(r,i){if(tambah[i]._otr&&r.status!=='Retur') r.status='Off The Road'});
     out.cab[cab]={tambah:tambahRows,gagalTambah:cab==='Gatsu'&&gagalTambah,alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
@@ -606,7 +614,7 @@ function denganJam(kol,rows){
   var s=kolom(kol,JENIS.toLowerCase()+'serahtanggal'), g=kolom(kol,'norangka'); if(s<0||g<0) return rows;
   return rows.map(function(r){
     var w=WAKTU[key(r[g])+'|'+String(r[s]).slice(0,10)]; if(!w) return r;
-    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; salin.luar=r.luar; salin.status=r.status; return salin;
+    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; salin.luar=r.luar; salin.status=r.status; salin.nama=r.nama; return salin;
   });
 }
 /* periode bulan+tahun (mmyy) Tanggal BAST terawal - terakhir di data, mis. 0124-1126 */
@@ -745,7 +753,14 @@ function belumSerah(L,otr){
   var ada=function(r,i){return String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
   var rows=L.rows.concat(L.tambah||[]).filter(function(r){return r.status!=='Retur'&&(r.status==='Off The Road')===otr&&ada(r,t)&&!ada(r,sr)});
   var x={}; Object.keys(L).forEach(function(k){x[k]=L[k]});
-  x.nama=(otr?'Off The Road ':'Belum Serah ')+L.jenis; x.rows=rows; x.polos=true; return x;
+  x.nama=(otr?'Off The Road ':'Belum Serah ')+L.jenis; x.rows=rows; x.polos=true;
+  var p=kolom(L.kol,'stnka/n');
+  if(L.jenis==='BPKB'&&!otr&&p>=0){ /* Customer Nama (sheet Data) di depan STNK a/n */
+    var sisip=function(a,v){var b=a.slice(); b.splice(p,0,v); return b};
+    x.kol=sisip(L.kol,['','Customer Nama','#nama']);
+    x.rows=rows.map(function(r){var b=sisip(r,r.nama||''); if(r.asli) b.asli=sisip(r.asli,r.nama||''); b.status=r.status; b.luar=r.luar; return b});
+  }
+  return x;
 }
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
@@ -1195,7 +1210,7 @@ async function bacaDua(id,sheet){
     var t=key(a[c]), u=key(b[c]); if(t) grup=t; else if(!u) grup='';
     var kk=u?grup+u:t; if(kk){ (idx[kk]=idx[kk]||[]).push(c); akhir=c }
   }
-  var rows=r[1].filter(function(x){return /^\d+([.,]\d{3})*$/.test(txt(x[0]))&&txt(x[1])});
+  var rows=r[1].filter(function(x){return /^\d+([.,]\d{3})*$/.test(txt(x[0]))&&txt(x[(idx['stnka/n']||[1])[0]])});
   var per=''; head.forEach(function(x){x.forEach(function(v){if(!per&&/^\s*Per\b/.test(v)) per=txt(v)})});
   var alamat=''; head.forEach(function(x){x.forEach(function(v){if(!alamat&&/^\s*JL[\. ]/i.test(v)) alamat=txt(v)})});
   return {idx:idx,rows:rows,akhir:akhir,per:per,sheet:sheet,alamat:alamat};
@@ -1209,15 +1224,15 @@ async function muatData(){
   var m=r[0], v=r[1], h=(v[0]||[]).map(key);
   var cari=function(n){var i=h.indexOf(n); if(i<0) throw new Error('judul kolom tidak ditemukan di sheet Data: '+n); return i};
   ['no','stnka/n','norangka','no.bast',TERIMA].forEach(function(n){if(!m.idx[n]) throw new Error('judul kolom tidak ditemukan di sheet Data Mentah: '+n)});
-  var cb=cari('bast'),cr=cari('no.chassis'),cd=cari('divisi'),cf=cari('fakturno'),cl=cari('leasing'),cs=cari('salesman'),cv=cari('supervisor');
+  var cb=cari('bast'),cr=cari('no.chassis'),cd=cari('divisi'),cf=cari('fakturno'),cl=cari('leasing'),cs=cari('salesman'),cv=cari('supervisor'), cn=h.indexOf('nama');
   var rb=new Map(), rr=new Map();
   v.slice(1).forEach(function(x){
-    var d={div:txt(x[cd]).toLowerCase(),f:txt(x[cf]),l:txt(x[cl]),s:txt(x[cs]),v:txt(x[cv])};
+    var d={div:txt(x[cd]).toLowerCase(),f:txt(x[cf]),l:txt(x[cl]),s:txt(x[cs]),v:txt(x[cv]),n:cn<0?'':txt(x[cn])};
     if(key(x[cb])) rb.set(key(x[cb]),d); if(key(x[cr])) rr.set(key(x[cr]),d);
   });
   var gm=function(x,n){return m.idx[n]?txt(x[m.idx[n][0]]):''};
   var ref=function(x){return rb.get(key(gm(x,'no.bast')))||rr.get(key(gm(x,'norangka')))||{}};
-  var baris=function(x){var d=ref(x), o={'#faktur':d.f,'#leasing':d.l,'#sales':d.s,'#spv':d.v}; Object.keys(m.idx).forEach(function(n){o[n]=gm(x,n)});
+  var baris=function(x){var d=ref(x), o={'#faktur':d.f,'#leasing':d.l,'#sales':d.s,'#spv':d.v,'#nama':d.n}; Object.keys(m.idx).forEach(function(n){o[n]=gm(x,n)});
     if(/retur/i.test((o.keterangan||'')+' '+(o.keteranganretur||''))) o['#faktur']=o['#leasing']=o['#sales']=o['#spv']=''; /* unit retur: data hanya sampai Keterangan Retur */
     return o};
   var dua=new Map(), satuR=new Map(), satuB=new Map();
@@ -1254,14 +1269,14 @@ async function muatData(){
       var a=key(g(x,'norangka')), b=key(g(x,'no.bast'));
       var y=dua.get(a+'|'+b)||(a&&satuR.get(a))||(b&&satuB.get(b)), o;
       if(y){o=baris(y);pakai.add(y)}
-      else{o={'#faktur':g(x,'no.faktur'),'#leasing':g(x,'penjualanleasing'),'#sales':g(x,'salesman',true),'#spv':g(x,'supervisor')}; Object.keys(lama.idx).forEach(function(k){o[k]=g(x,k)}); o.keterangan=''}
+      else{o={'#faktur':g(x,'no.faktur'),'#leasing':g(x,'penjualanleasing'),'#sales':g(x,'salesman',true),'#spv':g(x,'supervisor')}; Object.keys(lama.idx).forEach(function(k){o[k]=g(x,k)}); o.keterangan=''; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n}
       pos.forEach(function(p,i){o['@'+i]=p<0?'':txt(x[p])});
       o['@extra']=Array.from(new Set(bebas.map(function(c){return txt(x[c])}).filter(Boolean))).join(' | ');
       return o;
     });
     milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)&&(!lamaGatsu(y)||belum(y,JENIS.toLowerCase()))) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
-    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; return r})};
+    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; r.nama=o['#nama']; return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
     /* unit dari link: kalau sudah ada di data sistem diabaikan; kalau ada di Data Mentah dipakai data Data Mentah */
     var tambah=[];
@@ -1274,13 +1289,21 @@ async function muatData(){
           var k=key(gl(x,'norangka')); if(!k||sudah.has(k)||lain.has(k)) return;
           var y=satuR.get(k), o;
           if(y){ var d=ref(y).div; if(d&&d.indexOf('gatsu')<0) return; o=baris(y) }
-          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan='' }
+          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan=''; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n }
           MANUAL.forEach(function(n,i){var a=L.idx[key(n)]; o['@'+i]=a?txt(x[a[0]]):''});
           if(/retur/i.test(MANUAL.map(function(n,i){return o['@'+i]}).join(' '))) return;
           if(!terisi(o[J+'terimatanggal'])||terisi(o[J+'serahtanggal'])) return;
           sudah.add(k); o._otr=t.otr; tambah.push(o);
         });
       });
+    }
+    if(cab==='Gatsu'){ /* Customer Nama yang tidak ada di sheet Data diambil dari link */
+      var namaLink=new Map();
+      tambahan.forEach(function(t){
+        var cn=Object.keys(t.L.idx).filter(function(k){return /customernama$/.test(k)})[0], nr=t.L.idx['norangka']; if(!cn||!nr) return;
+        t.L.rows.forEach(function(x){var k=key(txt(x[nr[0]])), v=txt(x[t.L.idx[cn][0]]); if(k&&v) namaLink.set(k,v)});
+      });
+      rep.concat(tambah).forEach(function(o){if(!o['#nama']) o['#nama']=namaLink.get(key(o.norangka))||''});
     }
     var tambahRows=susun(tambah,kol); tambahRows.forEach(function(r,i){if(tambah[i]._otr&&r.status!=='Retur') r.status='Off The Road'});
     out.cab[cab]={tambah:tambahRows,gagalTambah:cab==='Gatsu'&&gagalTambah,alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
@@ -1532,7 +1555,7 @@ function denganJam(kol,rows){
   var s=kolom(kol,JENIS.toLowerCase()+'serahtanggal'), g=kolom(kol,'norangka'); if(s<0||g<0) return rows;
   return rows.map(function(r){
     var w=WAKTU[key(r[g])+'|'+String(r[s]).slice(0,10)]; if(!w) return r;
-    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; salin.luar=r.luar; salin.status=r.status; return salin;
+    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; salin.luar=r.luar; salin.status=r.status; salin.nama=r.nama; return salin;
   });
 }
 /* periode bulan+tahun (mmyy) Tanggal BAST terawal - terakhir di data, mis. 0124-1126 */
@@ -1671,7 +1694,14 @@ function belumSerah(L,otr){
   var ada=function(r,i){return String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
   var rows=L.rows.concat(L.tambah||[]).filter(function(r){return r.status!=='Retur'&&(r.status==='Off The Road')===otr&&ada(r,t)&&!ada(r,sr)});
   var x={}; Object.keys(L).forEach(function(k){x[k]=L[k]});
-  x.nama=(otr?'Off The Road ':'Belum Serah ')+L.jenis; x.rows=rows; x.polos=true; return x;
+  x.nama=(otr?'Off The Road ':'Belum Serah ')+L.jenis; x.rows=rows; x.polos=true;
+  var p=kolom(L.kol,'stnka/n');
+  if(L.jenis==='BPKB'&&!otr&&p>=0){ /* Customer Nama (sheet Data) di depan STNK a/n */
+    var sisip=function(a,v){var b=a.slice(); b.splice(p,0,v); return b};
+    x.kol=sisip(L.kol,['','Customer Nama','#nama']);
+    x.rows=rows.map(function(r){var b=sisip(r,r.nama||''); if(r.asli) b.asli=sisip(r.asli,r.nama||''); b.status=r.status; b.luar=r.luar; return b});
+  }
+  return x;
 }
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
