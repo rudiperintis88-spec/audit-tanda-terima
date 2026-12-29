@@ -210,7 +210,7 @@ body{padding:0}body>*{display:none!important}body>#cetak{display:block!important
 <div id="ok" hidden></div>
 <div id="kartu" hidden></div>
 <div id="cabs"></div>
-<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button><button type="button" data-s="2">Periksa</button><button type="button" data-s="3">Belum Serah</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
+<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button><button type="button" data-s="2">Periksa</button><button type="button" data-s="3">Belum Serah</button><button type="button" data-s="4">Periksa Faktur Asli</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
 <div class="scroll" tabindex="0"><table id="tbl"></table></div>
 <div class="pager"><div id="info"></div></div>
 <div id="cetak"></div>
@@ -788,12 +788,34 @@ function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
   return window.parent.__semuaLembar?window.parent.__semuaLembar(S.cab):[];
 }
-function ekspor(jenis,semua,periksa,belum){
+/* "Periksa Faktur Asli": salah satu tanggal terima STNK (Asli/SKKP/Plat) terisi, tetapi Nomor dan Tanggal Faktur Asli kosong */
+function periksaFaktur(daftar){
+  var db=daftar.filter(function(l){return l.jenis==='db'})[0];
+  var st=daftar.filter(function(l){return l.jenis==='STNK'})[0]||daftar.filter(function(l){return l.jenis==='BPKB'})[0];
+  if(!db) return [];
+  var g=kolom(db.kol,'norangka'), ada=function(r,k){var i=kolom(db.kol,k); return i>=0&&String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
+  var semua=db.rows.slice(), punya=new Set(); semua.forEach(function(r){var k=key(r[g]); if(k) punya.add(k)});
+  if(st){ var gs=kolom(st.kol,'norangka'); st.rows.forEach(function(r){ /* unit yang hanya ada di sheet cabang */
+    var k=key(r[gs]); if(!k||punya.has(k)) return; punya.add(k);
+    var isi=function(a){return db.kol.map(function(c){var i=kolom(st.kol,c[2]); return i<0?'':a[i]})};
+    var x=isi(r); x.asli=isi(r.asli||r); x.status=r.status; semua.push(x);
+  })}
+  var cocok=semua.filter(function(r){return r.status!=='Retur'&&(ada(r,'stnktgltrmasli')||ada(r,'stnktgltrm_skkp')||ada(r,'stnktgltrmplatnokendara'))&&!ada(r,'fakturaslinomor')&&!ada(r,'fakturaslitanggal')});
+  var no=kolom(db.kol,'no');
+  return [false,true].map(function(otr){
+    var rows=cocok.filter(function(r){return (r.status==='Off The Road')===otr}).map(function(r,n){var x=r.slice(); x.asli=(r.asli||r).slice(); x[no]=x.asli[no]=n+1; x.status=r.status; return x});
+    return {nama:(otr?'Off The Road ':'Periksa ')+'Faktur Asli',jenis:'faktur',kol:db.kol,rows:rows,alamat:db.alamat,per:db.per,polos:true};
+  });
+}
+function ekspor(jenis,semua,periksa,belum,faktur){
   if(SNAP.noExport) return;
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
   if(jenis==='xls'&&periksa) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
+  if(jenis==='xls'&&faktur){
+    var fa=periksaFaktur(daftar); if(!fa.length){alert('Data Database tidak tersedia untuk diexport.');return}
+    saveBlob(buatBuku(fa),'Periksa Faktur Asli '+S.cab+' '+capWaktu(new Date())+'.xlsx');return}
   if(jenis==='xls'&&belum){ /* menu "Belum Serah": hanya sheet Belum Serah STNK dan BPKB */
     var sumber=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean);
     var bs=sumber.map(function(l){return belumSerah(l,false)}).concat(sumber.map(function(l){return belumSerah(l,true)})).filter(Boolean);
@@ -816,7 +838,7 @@ function ekspor(jenis,semua,periksa,belum){
 }
 ['xls','pdf'].forEach(function(j){
   $(j).onclick=function(e){e.stopPropagation(); var m=$('m'+j), buka=m.hidden; $('mxls').hidden=$('mpdf').hidden=true; m.hidden=!buka};
-  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s!=='0',b.dataset.s==='2',b.dataset.s==='3')}};
+  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s!=='0',b.dataset.s==='2',b.dataset.s==='3',b.dataset.s==='4')}};
 });
 document.addEventListener('click',function(){$('mxls').hidden=$('mpdf').hidden=true});
 /* ---------- popup detail: kartu dan baris tabel bisa diklik ---------- */
@@ -1178,7 +1200,7 @@ body{padding:0}body>*{display:none!important}body>#cetak{display:block!important
 <div id="ok" hidden></div>
 <div id="kartu" hidden></div>
 <div id="cabs"></div>
-<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button><button type="button" data-s="2">Periksa</button><button type="button" data-s="3">Belum Serah</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
+<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button><button type="button" data-s="2">Periksa</button><button type="button" data-s="3">Belum Serah</button><button type="button" data-s="4">Periksa Faktur Asli</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
 <div class="scroll" tabindex="0"><table id="tbl"></table></div>
 <div class="pager"><div id="info"></div></div>
 <div id="cetak"></div>
@@ -1756,12 +1778,34 @@ function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
   return window.parent.__semuaLembar?window.parent.__semuaLembar(S.cab):[];
 }
-function ekspor(jenis,semua,periksa,belum){
+/* "Periksa Faktur Asli": salah satu tanggal terima STNK (Asli/SKKP/Plat) terisi, tetapi Nomor dan Tanggal Faktur Asli kosong */
+function periksaFaktur(daftar){
+  var db=daftar.filter(function(l){return l.jenis==='db'})[0];
+  var st=daftar.filter(function(l){return l.jenis==='STNK'})[0]||daftar.filter(function(l){return l.jenis==='BPKB'})[0];
+  if(!db) return [];
+  var g=kolom(db.kol,'norangka'), ada=function(r,k){var i=kolom(db.kol,k); return i>=0&&String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
+  var semua=db.rows.slice(), punya=new Set(); semua.forEach(function(r){var k=key(r[g]); if(k) punya.add(k)});
+  if(st){ var gs=kolom(st.kol,'norangka'); st.rows.forEach(function(r){ /* unit yang hanya ada di sheet cabang */
+    var k=key(r[gs]); if(!k||punya.has(k)) return; punya.add(k);
+    var isi=function(a){return db.kol.map(function(c){var i=kolom(st.kol,c[2]); return i<0?'':a[i]})};
+    var x=isi(r); x.asli=isi(r.asli||r); x.status=r.status; semua.push(x);
+  })}
+  var cocok=semua.filter(function(r){return r.status!=='Retur'&&(ada(r,'stnktgltrmasli')||ada(r,'stnktgltrm_skkp')||ada(r,'stnktgltrmplatnokendara'))&&!ada(r,'fakturaslinomor')&&!ada(r,'fakturaslitanggal')});
+  var no=kolom(db.kol,'no');
+  return [false,true].map(function(otr){
+    var rows=cocok.filter(function(r){return (r.status==='Off The Road')===otr}).map(function(r,n){var x=r.slice(); x.asli=(r.asli||r).slice(); x[no]=x.asli[no]=n+1; x.status=r.status; return x});
+    return {nama:(otr?'Off The Road ':'Periksa ')+'Faktur Asli',jenis:'faktur',kol:db.kol,rows:rows,alamat:db.alamat,per:db.per,polos:true};
+  });
+}
+function ekspor(jenis,semua,periksa,belum,faktur){
   if(SNAP.noExport) return;
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
   if(jenis==='xls'&&periksa) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
+  if(jenis==='xls'&&faktur){
+    var fa=periksaFaktur(daftar); if(!fa.length){alert('Data Database tidak tersedia untuk diexport.');return}
+    saveBlob(buatBuku(fa),'Periksa Faktur Asli '+S.cab+' '+capWaktu(new Date())+'.xlsx');return}
   if(jenis==='xls'&&belum){ /* menu "Belum Serah": hanya sheet Belum Serah STNK dan BPKB */
     var sumber=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean);
     var bs=sumber.map(function(l){return belumSerah(l,false)}).concat(sumber.map(function(l){return belumSerah(l,true)})).filter(Boolean);
@@ -1784,7 +1828,7 @@ function ekspor(jenis,semua,periksa,belum){
 }
 ['xls','pdf'].forEach(function(j){
   $(j).onclick=function(e){e.stopPropagation(); var m=$('m'+j), buka=m.hidden; $('mxls').hidden=$('mpdf').hidden=true; m.hidden=!buka};
-  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s!=='0',b.dataset.s==='2',b.dataset.s==='3')}};
+  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s!=='0',b.dataset.s==='2',b.dataset.s==='3',b.dataset.s==='4')}};
 });
 document.addEventListener('click',function(){$('mxls').hidden=$('mpdf').hidden=true});
 /* ---------- popup detail: kartu dan baris tabel bisa diklik ---------- */
