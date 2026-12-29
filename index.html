@@ -293,9 +293,21 @@ async function muatData(){
   var dua=new Map(), satuR=new Map(), satuB=new Map();
   m.rows.forEach(function(x){var a=key(gm(x,'norangka')), b=key(gm(x,'no.bast')); dua.set(a+'|'+b,x); if(a) satuR.set(a,x); if(b) satuB.set(b,x)});
   await muatJam([[ID_MENTAH,m]].concat(cabang.map(function(c,n){return [SNAP.sheetId,r[n+2]]})));
+  /* unit BAST sebelum 2024 yang cabangnya tidak diketahui dan BELUM SERAH -> masuk Gatsu */
+  var lain=new Set();
+  if(cabang.indexOf('Gatsu')>=0){
+    var sisa=await Promise.all(CABANG.filter(function(c){return c!=='Gatsu'}).map(function(c){var i=cabang.indexOf(c); return i>=0?r[i+2]:bacaDua(SNAP.sheetId,c)}));
+    sisa.forEach(function(L){var k=L.idx['norangka']; if(k) L.rows.forEach(function(x){var v=key(txt(x[k[0]])); if(v) lain.add(v)})});
+  }
+  var ada=function(x,n){return gm(x,n).replace(/^-+$/,'')!==''};
+  var belum=function(x,j){return ada(x,j+'terimatanggal')&&!ada(x,j+'serahtanggal')};
+  var lamaGatsu=function(x){
+    var t=gm(x,'tanggalbast').match(/^\d{1,2}\/\d{1,2}\/(\d{4})/);
+    return !!t&&+t[1]<2024&&!ref(x).div&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
+  };
   var out={per:m.per,cab:{}};
   cabang.forEach(function(cab,n){
-    var lama=r[n+2], milik=m.rows.filter(function(x){return (ref(x).div||'').indexOf(cab.toLowerCase())>=0});
+    var lama=r[n+2], milik=m.rows.filter(function(x){return (ref(x).div||'').indexOf(cab.toLowerCase())>=0||(cab==='Gatsu'&&lamaGatsu(x))});
     var g=function(x,k,akhir){var a=lama.idx[k]; return a?txt(x[a[akhir?a.length-1:0]]):''};
     var pos=MANUAL.map(function(t){var a=lama.idx[key(t)]; return a?a[0]:-1});
     var bebas=[], lebar=lama.rows.reduce(function(p,x){return Math.max(p,x.length)},0);
@@ -312,7 +324,7 @@ async function muatData(){
       o['@extra']=Array.from(new Set(bebas.map(function(c){return txt(x[c])}).filter(Boolean))).join(' | ');
       return o;
     });
-    milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)) rep.push(baris(y))});
+    milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)&&(!lamaGatsu(y)||belum(y,JENIS.toLowerCase()))) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
     var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
@@ -1174,9 +1186,21 @@ async function muatData(){
   var dua=new Map(), satuR=new Map(), satuB=new Map();
   m.rows.forEach(function(x){var a=key(gm(x,'norangka')), b=key(gm(x,'no.bast')); dua.set(a+'|'+b,x); if(a) satuR.set(a,x); if(b) satuB.set(b,x)});
   await muatJam([[ID_MENTAH,m]].concat(cabang.map(function(c,n){return [SNAP.sheetId,r[n+2]]})));
+  /* unit BAST sebelum 2024 yang cabangnya tidak diketahui dan BELUM SERAH -> masuk Gatsu */
+  var lain=new Set();
+  if(cabang.indexOf('Gatsu')>=0){
+    var sisa=await Promise.all(CABANG.filter(function(c){return c!=='Gatsu'}).map(function(c){var i=cabang.indexOf(c); return i>=0?r[i+2]:bacaDua(SNAP.sheetId,c)}));
+    sisa.forEach(function(L){var k=L.idx['norangka']; if(k) L.rows.forEach(function(x){var v=key(txt(x[k[0]])); if(v) lain.add(v)})});
+  }
+  var ada=function(x,n){return gm(x,n).replace(/^-+$/,'')!==''};
+  var belum=function(x,j){return ada(x,j+'terimatanggal')&&!ada(x,j+'serahtanggal')};
+  var lamaGatsu=function(x){
+    var t=gm(x,'tanggalbast').match(/^\d{1,2}\/\d{1,2}\/(\d{4})/);
+    return !!t&&+t[1]<2024&&!ref(x).div&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
+  };
   var out={per:m.per,cab:{}};
   cabang.forEach(function(cab,n){
-    var lama=r[n+2], milik=m.rows.filter(function(x){return (ref(x).div||'').indexOf(cab.toLowerCase())>=0});
+    var lama=r[n+2], milik=m.rows.filter(function(x){return (ref(x).div||'').indexOf(cab.toLowerCase())>=0||(cab==='Gatsu'&&lamaGatsu(x))});
     var g=function(x,k,akhir){var a=lama.idx[k]; return a?txt(x[a[akhir?a.length-1:0]]):''};
     var pos=MANUAL.map(function(t){var a=lama.idx[key(t)]; return a?a[0]:-1});
     var bebas=[], lebar=lama.rows.reduce(function(p,x){return Math.max(p,x.length)},0);
@@ -1193,7 +1217,7 @@ async function muatData(){
       o['@extra']=Array.from(new Set(bebas.map(function(c){return txt(x[c])}).filter(Boolean))).join(' | ');
       return o;
     });
-    milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)) rep.push(baris(y))});
+    milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)&&(!lamaGatsu(y)||belum(y,JENIS.toLowerCase()))) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
     var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
