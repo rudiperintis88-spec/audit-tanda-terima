@@ -277,6 +277,8 @@ async function bacaDua(id,sheet){
 /* data tambahan Belum Serah cabang Gatsu (spreadsheet "Belum Serah Gatsu" yang dipublish): [gid, Off The Road] */
 var LINK_TAMBAH='https://docs.google.com/spreadsheets/d/e/2PACX-1vT6Gq1bymEesIur_0vsIPS5hbmJiI_k1Zu000mvztpUZ17qTZHcxxhOlNEcIsHO3G9zw2agGZREeKzQ/pub';
 var SHEET_TAMBAH=JENIS==='BPKB'?[['1755300996',false],['0',true]]:[['1314382674',false]];
+/* sheet "Gantung" pada export Periksa: daftar unit dari sheet cabang di link (gid), datanya dilengkapi dari Data Mentah */
+var GID_GANTUNG={'Gatsu':'306829421','Flamboyan':'1222389572','Gagak Hitam':'1218047350'};
 async function muatData(){
   var cabang=CABANG.filter(function(c){return SNAP.divs.indexOf(c)>=0});
   var r=await Promise.all([bacaDua(ID_MENTAH,'Data Mentah'),ambil(ID_MENTAH,'Data','&headers=1')].concat(cabang.map(function(c){return bacaDua(SNAP.sheetId,c)})));
@@ -310,6 +312,7 @@ async function muatData(){
     return !!t&&+t[1]<2024&&!ref(x).div&&!/retur/i.test(gm(x,'keterangan')+' '+gm(x,'keteranganretur'))&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
   };
   var out={per:m.per,cab:{}};
+  var gantung=await Promise.all(cabang.map(function(c){return bacaDua(LINK_TAMBAH,GID_GANTUNG[c]).catch(function(){return null})}));
   var tambahan=[], gagalTambah=false;
   if(cabang.indexOf('Gatsu')>=0){
     try{ tambahan=await Promise.all(SHEET_TAMBAH.map(async function(t){return {L:await bacaDua(LINK_TAMBAH,t[0]),otr:t[1]}})) }
@@ -348,7 +351,7 @@ async function muatData(){
           var k=key(gl(x,'norangka')); if(!k||sudah.has(k)||lain.has(k)) return;
           var y=satuR.get(k), o;
           if(y){ var d=ref(y).div; if(d&&d.indexOf('gatsu')<0) return; o=baris(y) }
-          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan=''; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n }
+          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan=''; o.stnktglmohonstnk=o.stnktglmohonstnk||o.stnktanggalmohonstnk; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n }
           MANUAL.forEach(function(n,i){var a=L.idx[key(n)]; o['@'+i]=a?txt(x[a[0]]):''});
           if(/retur/i.test(MANUAL.map(function(n,i){return o['@'+i]}).join(' '))) return;
           if(!terisi(o[J+'terimatanggal'])||terisi(o[J+'serahtanggal'])) return;
@@ -364,8 +367,27 @@ async function muatData(){
       });
       rep.concat(tambah).forEach(function(o){if(!o['#nama']) o['#nama']=namaLink.get(key(o.norangka))||''});
     }
+    var GL=gantung[n], isiG=[];
+    var kolG=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat([['','Keterangan','@g1'],['','Keterangan 2','@g2']]);
+    if(GL){
+      var ik=(GL.idx['keterangan']||GL.idx['ket']||[])[0];
+      /* kalau kolom Tanggal Faktur Asli di Data Mentah berformat bulan/tanggal/tahun, dibalik */
+      var mdy=m.rows.some(function(x){return /^\d{1,2}\/(1[3-9]|2\d|3[01])\/\d{4}/.test(gm(x,'fakturaslitanggal'))});
+      GL.rows.forEach(function(x){
+        var gl=function(k,akhir){var a=GL.idx[k]; return a?txt(x[a[akhir?a.length-1:0]]):''};
+        var o={'#faktur':gl('no.faktur'),'#sales':gl('salesman',true),'#spv':gl('supervisor')}; Object.keys(GL.idx).forEach(function(k){o[k]=gl(k)});
+        o.stnktglmohonstnk=o.stnktglmohonstnk||o.stnktanggalmohonstnk;
+        var k=key(o.norangka); if(!k) return;
+        var y=satuR.get(k)||satuB.get(key(o['no.bast']));
+        if(y){ var b=baris(y); if(mdy&&b.fakturaslitanggal) b.fakturaslitanggal=b.fakturaslitanggal.replace(/^(\d{1,2})\/(\d{1,2})\//,'$2/$1/'); Object.keys(b).forEach(function(f){if(txt(b[f])) o[f]=b[f]});
+          if(/retur/i.test((b.keterangan||'')+' '+(b.keteranganretur||''))) o['#faktur']=o.leasing=o['#sales']=o['#spv']=''; }
+        o['@g1']=ik===undefined?'':txt(x[ik]); o['@g2']=ik===undefined?'':txt(x[ik+1]);
+        isiG.push(o);
+      });
+    }
+    var gantungRows=susun(isiG,kolG);
     var tambahRows=susun(tambah,kol); tambahRows.forEach(function(r,i){if(tambah[i]._otr&&r.status!=='Retur') r.status='Off The Road'});
-    out.cab[cab]={tambah:tambahRows,gagalTambah:cab==='Gatsu'&&gagalTambah,alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
+    out.cab[cab]={gantung:GL?{kol:kolG,rows:gantungRows}:null,tambah:tambahRows,gagalTambah:cab==='Gatsu'&&gagalTambah,alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
   });
   return out;
 }
@@ -608,7 +630,7 @@ function buatBuku(daftar){
 /* satu lembar (tab) untuk cabang tertentu */
 window.__lembar=function(view,cab,pakaiCari){
   var d=S.data&&S.data.cab[cab]&&S.data.cab[cab][view]; if(!d) return null;
-  return {nama:view==='db'?'Database':JENIS+rentang(d),jenis:view==='db'?'db':JENIS,kol:d.kol,rows:view==='db'?(pakaiCari?tersaring():d.rows):denganJam(d.kol,pakaiCari?tersaring():d.rows),alamat:S.data.cab[cab].alamat,per:S.data.per,tambah:view==='db'?[]:S.data.cab[cab].tambah,gagalTambah:view!=='db'&&S.data.cab[cab].gagalTambah};
+  return {nama:view==='db'?'Database':JENIS+rentang(d),jenis:view==='db'?'db':JENIS,kol:d.kol,rows:view==='db'?(pakaiCari?tersaring():d.rows):denganJam(d.kol,pakaiCari?tersaring():d.rows),alamat:S.data.cab[cab].alamat,per:S.data.per,gantung:view==='db'?null:S.data.cab[cab].gantung,tambah:view==='db'?[]:S.data.cab[cab].tambah,gagalTambah:view!=='db'&&S.data.cab[cab].gagalTambah};
 };
 function denganJam(kol,rows){
   var s=kolom(kol,JENIS.toLowerCase()+'serahtanggal'), g=kolom(kol,'norangka'); if(s<0||g<0) return rows;
@@ -782,6 +804,11 @@ function ekspor(jenis,semua,periksa,belum){
     /* "Semua tab" = sama seperti tampilan dashboard; "Periksa" = hanya yang sudah serah + Note + Rekap */
     var isi=semua&&!periksa?daftar.map(function(l){var b={}; Object.keys(l).forEach(function(k){b[k]=l[k]}); b.polos=true; return b}):daftar.map(sudahSerah);
     if(periksa&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
+    if(periksa){
+      var g=daftar.filter(function(l){return l.jenis!=='db'})[0];
+      if(g&&g.gantung) isi.push({nama:'Gantung',jenis:'gantung',kol:g.gantung.kol,rows:g.gantung.rows,alamat:g.alamat,per:g.per,polos:true});
+      else alert('Sheet Gantung tidak bisa dibaca dari link, export dibuat tanpa sheet Gantung.');
+    }
     saveBlob(buatBuku(isi),nama+'.xlsx');return}
   daftar.forEach(function(l){l.judul='Daftar Serah Terima Surat2 Kendaraan — '+l.nama+' '+S.cab+' — '+l.per+' — '+angka(l.rows.length)+' unit'});
   var tbl=$('pdf'); tbl.disabled=true;
@@ -1218,6 +1245,8 @@ async function bacaDua(id,sheet){
 /* data tambahan Belum Serah cabang Gatsu (spreadsheet "Belum Serah Gatsu" yang dipublish): [gid, Off The Road] */
 var LINK_TAMBAH='https://docs.google.com/spreadsheets/d/e/2PACX-1vT6Gq1bymEesIur_0vsIPS5hbmJiI_k1Zu000mvztpUZ17qTZHcxxhOlNEcIsHO3G9zw2agGZREeKzQ/pub';
 var SHEET_TAMBAH=JENIS==='BPKB'?[['1755300996',false],['0',true]]:[['1314382674',false]];
+/* sheet "Gantung" pada export Periksa: daftar unit dari sheet cabang di link (gid), datanya dilengkapi dari Data Mentah */
+var GID_GANTUNG={'Gatsu':'306829421','Flamboyan':'1222389572','Gagak Hitam':'1218047350'};
 async function muatData(){
   var cabang=CABANG.filter(function(c){return SNAP.divs.indexOf(c)>=0});
   var r=await Promise.all([bacaDua(ID_MENTAH,'Data Mentah'),ambil(ID_MENTAH,'Data','&headers=1')].concat(cabang.map(function(c){return bacaDua(SNAP.sheetId,c)})));
@@ -1251,6 +1280,7 @@ async function muatData(){
     return !!t&&+t[1]<2024&&!ref(x).div&&!/retur/i.test(gm(x,'keterangan')+' '+gm(x,'keteranganretur'))&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
   };
   var out={per:m.per,cab:{}};
+  var gantung=await Promise.all(cabang.map(function(c){return bacaDua(LINK_TAMBAH,GID_GANTUNG[c]).catch(function(){return null})}));
   var tambahan=[], gagalTambah=false;
   if(cabang.indexOf('Gatsu')>=0){
     try{ tambahan=await Promise.all(SHEET_TAMBAH.map(async function(t){return {L:await bacaDua(LINK_TAMBAH,t[0]),otr:t[1]}})) }
@@ -1289,7 +1319,7 @@ async function muatData(){
           var k=key(gl(x,'norangka')); if(!k||sudah.has(k)||lain.has(k)) return;
           var y=satuR.get(k), o;
           if(y){ var d=ref(y).div; if(d&&d.indexOf('gatsu')<0) return; o=baris(y) }
-          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan=''; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n }
+          else { o={'#faktur':gl(x,'no.faktur'),'#leasing':gl(x,'penjualanleasing'),'#sales':gl(x,'salesman',true),'#spv':gl(x,'supervisor')}; Object.keys(L.idx).forEach(function(n){o[n]=gl(x,n)}); o.keterangan=''; o.stnktglmohonstnk=o.stnktglmohonstnk||o.stnktanggalmohonstnk; o['#nama']=(rb.get(key(o['no.bast']))||rr.get(key(o.norangka))||{}).n }
           MANUAL.forEach(function(n,i){var a=L.idx[key(n)]; o['@'+i]=a?txt(x[a[0]]):''});
           if(/retur/i.test(MANUAL.map(function(n,i){return o['@'+i]}).join(' '))) return;
           if(!terisi(o[J+'terimatanggal'])||terisi(o[J+'serahtanggal'])) return;
@@ -1305,8 +1335,27 @@ async function muatData(){
       });
       rep.concat(tambah).forEach(function(o){if(!o['#nama']) o['#nama']=namaLink.get(key(o.norangka))||''});
     }
+    var GL=gantung[n], isiG=[];
+    var kolG=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat([['','Keterangan','@g1'],['','Keterangan 2','@g2']]);
+    if(GL){
+      var ik=(GL.idx['keterangan']||GL.idx['ket']||[])[0];
+      /* kalau kolom Tanggal Faktur Asli di Data Mentah berformat bulan/tanggal/tahun, dibalik */
+      var mdy=m.rows.some(function(x){return /^\d{1,2}\/(1[3-9]|2\d|3[01])\/\d{4}/.test(gm(x,'fakturaslitanggal'))});
+      GL.rows.forEach(function(x){
+        var gl=function(k,akhir){var a=GL.idx[k]; return a?txt(x[a[akhir?a.length-1:0]]):''};
+        var o={'#faktur':gl('no.faktur'),'#sales':gl('salesman',true),'#spv':gl('supervisor')}; Object.keys(GL.idx).forEach(function(k){o[k]=gl(k)});
+        o.stnktglmohonstnk=o.stnktglmohonstnk||o.stnktanggalmohonstnk;
+        var k=key(o.norangka); if(!k) return;
+        var y=satuR.get(k)||satuB.get(key(o['no.bast']));
+        if(y){ var b=baris(y); if(mdy&&b.fakturaslitanggal) b.fakturaslitanggal=b.fakturaslitanggal.replace(/^(\d{1,2})\/(\d{1,2})\//,'$2/$1/'); Object.keys(b).forEach(function(f){if(txt(b[f])) o[f]=b[f]});
+          if(/retur/i.test((b.keterangan||'')+' '+(b.keteranganretur||''))) o['#faktur']=o.leasing=o['#sales']=o['#spv']=''; }
+        o['@g1']=ik===undefined?'':txt(x[ik]); o['@g2']=ik===undefined?'':txt(x[ik+1]);
+        isiG.push(o);
+      });
+    }
+    var gantungRows=susun(isiG,kolG);
     var tambahRows=susun(tambah,kol); tambahRows.forEach(function(r,i){if(tambah[i]._otr&&r.status!=='Retur') r.status='Off The Road'});
-    out.cab[cab]={tambah:tambahRows,gagalTambah:cab==='Gatsu'&&gagalTambah,alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
+    out.cab[cab]={gantung:GL?{kol:kolG,rows:gantungRows}:null,tambah:tambahRows,gagalTambah:cab==='Gatsu'&&gagalTambah,alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
   });
   return out;
 }
@@ -1549,7 +1598,7 @@ function buatBuku(daftar){
 /* satu lembar (tab) untuk cabang tertentu */
 window.__lembar=function(view,cab,pakaiCari){
   var d=S.data&&S.data.cab[cab]&&S.data.cab[cab][view]; if(!d) return null;
-  return {nama:view==='db'?'Database':JENIS+rentang(d),jenis:view==='db'?'db':JENIS,kol:d.kol,rows:view==='db'?(pakaiCari?tersaring():d.rows):denganJam(d.kol,pakaiCari?tersaring():d.rows),alamat:S.data.cab[cab].alamat,per:S.data.per,tambah:view==='db'?[]:S.data.cab[cab].tambah,gagalTambah:view!=='db'&&S.data.cab[cab].gagalTambah};
+  return {nama:view==='db'?'Database':JENIS+rentang(d),jenis:view==='db'?'db':JENIS,kol:d.kol,rows:view==='db'?(pakaiCari?tersaring():d.rows):denganJam(d.kol,pakaiCari?tersaring():d.rows),alamat:S.data.cab[cab].alamat,per:S.data.per,gantung:view==='db'?null:S.data.cab[cab].gantung,tambah:view==='db'?[]:S.data.cab[cab].tambah,gagalTambah:view!=='db'&&S.data.cab[cab].gagalTambah};
 };
 function denganJam(kol,rows){
   var s=kolom(kol,JENIS.toLowerCase()+'serahtanggal'), g=kolom(kol,'norangka'); if(s<0||g<0) return rows;
@@ -1723,6 +1772,11 @@ function ekspor(jenis,semua,periksa,belum){
     /* "Semua tab" = sama seperti tampilan dashboard; "Periksa" = hanya yang sudah serah + Note + Rekap */
     var isi=semua&&!periksa?daftar.map(function(l){var b={}; Object.keys(l).forEach(function(k){b[k]=l[k]}); b.polos=true; return b}):daftar.map(sudahSerah);
     if(periksa&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
+    if(periksa){
+      var g=daftar.filter(function(l){return l.jenis!=='db'})[0];
+      if(g&&g.gantung) isi.push({nama:'Gantung',jenis:'gantung',kol:g.gantung.kol,rows:g.gantung.rows,alamat:g.alamat,per:g.per,polos:true});
+      else alert('Sheet Gantung tidak bisa dibaca dari link, export dibuat tanpa sheet Gantung.');
+    }
     saveBlob(buatBuku(isi),nama+'.xlsx');return}
   daftar.forEach(function(l){l.judul='Daftar Serah Terima Surat2 Kendaraan — '+l.nama+' '+S.cab+' — '+l.per+' — '+angka(l.rows.length)+' unit'});
   var tbl=$('pdf'); tbl.disabled=true;
