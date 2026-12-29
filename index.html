@@ -303,7 +303,7 @@ async function muatData(){
   var belum=function(x,j){return ada(x,j+'terimatanggal')&&!ada(x,j+'serahtanggal')};
   var lamaGatsu=function(x){
     var t=gm(x,'tanggalbast').match(/^\d{1,2}\/\d{1,2}\/(\d{4})/);
-    return !!t&&+t[1]<2024&&!ref(x).div&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
+    return !!t&&+t[1]<2024&&!ref(x).div&&!/retur/i.test(gm(x,'keterangan')+' '+gm(x,'keteranganretur'))&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
   };
   var out={per:m.per,cab:{}};
   cabang.forEach(function(cab,n){
@@ -469,9 +469,10 @@ function noteXml(L){
       serah=idx(st?'stnkserahtanggal':'bpkbserahtanggal'), sales=idx('#sales'), spv=idx('#spv'), leas=idx('leasing');
   if(!n||ket<0) return null;
   var area='$'+colL(ket)+'$9:$'+colL(ket)+'$'+akhir, t='TRIM('+area+')';
-  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
+  var retur='$'+colL(k.length+2)+'$9:$'+colL(k.length+2)+'$'+akhir;
+  var syarat='(1-('+retur+'="R"))*(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var isi=function(r,i){var v=i<0?'':(r.asli||r)[i]; return v==null?'':String(v).trim()};
-  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) cocok.push(j)});
+  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&r.status!=='Retur'&&!sudahLengkap(x)) cocok.push(j)});
   var bantu=colL(k.length+1), mulai=akhir+3, baris=[];
   var rumusSel=function(ref,rumus,nilai,gaya){
     return '<c r="'+ref+'" s="'+gaya+'"'+(typeof nilai==='number'?'':' t="str"')+'><f>'+xe(rumus)+'</f><v>'+xe(String(nilai))+'</v></c>';
@@ -546,12 +547,13 @@ function lembarXml(L){
       }
       if(pj+3>lebar[i]) lebar[i]=pj+3;
     });
+    if(!L.polos&&r.status==='Retur'&&(L.jenis==='BPKB'||L.jenis==='STNK')) x+=selTeks(colL(k.length+2)+no,'R',0);
     baris(no,x);
   });
   var note=!L.polos&&(L.jenis==='BPKB'||L.jenis==='STNK')?noteXml(L):null;
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="8" topLeftCell="A9" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A9" sqref="A9"/></sheetView></sheetViews>'+
-    '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
+    '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/><col min="'+(note.kolom+1)+'" max="'+(note.kolom+1)+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
     '<sheetData>'+rows.join('')+(note?note.baris:'')+'</sheetData><mergeCells count="'+gabung.length+'">'+gabung.map(function(a){return '<mergeCell ref="'+a+'"/>'}).join('')+'</mergeCells>'+(R?formatRekap(k,L.rows.length+8,tglKol):'')+
     '<pageMargins left="0" right="0" top="0" bottom="0" header="0" footer="0"/><pageSetup paperSize="8" orientation="landscape"/></worksheet>';
 }
@@ -575,7 +577,7 @@ function denganJam(kol,rows){
   var s=kolom(kol,JENIS.toLowerCase()+'serahtanggal'), g=kolom(kol,'norangka'); if(s<0||g<0) return rows;
   return rows.map(function(r){
     var w=WAKTU[key(r[g])+'|'+String(r[s]).slice(0,10)]; if(!w) return r;
-    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; return salin;
+    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; salin.luar=r.luar; salin.status=r.status; return salin;
   });
 }
 /* periode bulan+tahun (mmyy) Tanggal BAST terawal - terakhir di data, mis. 0124-1126 */
@@ -682,7 +684,7 @@ function rekapData(L){
   var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
   var banding=function(a,b){return a<b?-1:a>b?1:0};
   var pilih=[];
-  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) pilih.push({r:r,asal:j+9})});
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&r.status!=='Retur'&&!sudahLengkap(x)) pilih.push({r:r,asal:j+9})});
   /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
   pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
   var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
@@ -690,7 +692,7 @@ function rekapData(L){
   for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
   /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
   var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
-  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(1-('+rentangK(L.kol.length+2)+'="R"))*(LEN(TRIM('+rentangK(serah)+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
   var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
@@ -708,13 +710,13 @@ function formatRekap(k,akhir,tglKol){
   return x;
 }
 function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
-/* Sheet "Belum Serah STNK/BPKB": sudah ada Tgl Terima, belum ada Tgl Serah (Off The Road/Retur ikut, ditandai di kolom Status) */
-function belumSerah(L){
+/* Sheet "Belum Serah STNK/BPKB": sudah ada Tgl Terima, belum ada Tgl Serah (Off The Road di sheet terpisah; Retur tidak ikut) */
+function belumSerah(L,otr){
   var t=kolom(L.kol,L.jenis.toLowerCase()+'terimatanggal'), sr=kolom(L.kol,L.jenis.toLowerCase()+'serahtanggal'); if(t<0||sr<0) return null;
   var ada=function(r,i){return String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
-  var rows=L.rows.filter(function(r){return ada(r,t)&&!ada(r,sr)}).map(function(r){var v=(r.asli||r).slice(); while(v.length<L.kol.length) v.push(''); v.push(r.status||''); return v});
-  var b={}; Object.keys(L).forEach(function(k){b[k]=L[k]});
-  b.nama='Belum Serah '+L.jenis; b.kol=L.kol.concat([['','Status','status']]); b.rows=rows; b.polos=true; return b;
+  var rows=L.rows.filter(function(r){return r.status!=='Retur'&&(r.status==='Off The Road')===otr&&ada(r,t)&&!ada(r,sr)});
+  var x={}; Object.keys(L).forEach(function(k){x[k]=L[k]});
+  x.nama=(otr?'Off The Road ':'Belum Serah ')+L.jenis; x.rows=rows; x.polos=true; return x;
 }
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
@@ -727,7 +729,8 @@ function ekspor(jenis,semua,periksa,belum){
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
   if(jenis==='xls'&&periksa) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
   if(jenis==='xls'&&belum){ /* menu "Belum Serah": hanya sheet Belum Serah STNK dan BPKB */
-    var bs=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean).map(belumSerah).filter(Boolean);
+    var sumber=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean);
+    var bs=sumber.map(function(l){return belumSerah(l,false)}).concat(sumber.map(function(l){return belumSerah(l,true)})).filter(Boolean);
     if(!bs.length){alert('Tidak ada tab STNK/BPKB untuk diexport.');return}
     saveBlob(buatBuku(bs),'Belum Serah STNK dan BPKB '+S.cab+' '+capWaktu(new Date())+'.xlsx');return}
   if(jenis==='xls'){
@@ -1196,7 +1199,7 @@ async function muatData(){
   var belum=function(x,j){return ada(x,j+'terimatanggal')&&!ada(x,j+'serahtanggal')};
   var lamaGatsu=function(x){
     var t=gm(x,'tanggalbast').match(/^\d{1,2}\/\d{1,2}\/(\d{4})/);
-    return !!t&&+t[1]<2024&&!ref(x).div&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
+    return !!t&&+t[1]<2024&&!ref(x).div&&!/retur/i.test(gm(x,'keterangan')+' '+gm(x,'keteranganretur'))&&!lain.has(key(gm(x,'norangka')))&&(belum(x,'stnk')||belum(x,'bpkb'));
   };
   var out={per:m.per,cab:{}};
   cabang.forEach(function(cab,n){
@@ -1362,9 +1365,10 @@ function noteXml(L){
       serah=idx(st?'stnkserahtanggal':'bpkbserahtanggal'), sales=idx('#sales'), spv=idx('#spv'), leas=idx('leasing');
   if(!n||ket<0) return null;
   var area='$'+colL(ket)+'$9:$'+colL(ket)+'$'+akhir, t='TRIM('+area+')';
-  var syarat='(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
+  var retur='$'+colL(k.length+2)+'$9:$'+colL(k.length+2)+'$'+akhir;
+  var syarat='(1-('+retur+'="R"))*(LEN(TRIM($'+colL(serah)+'$9:$'+colL(serah)+'$'+akhir+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var isi=function(r,i){var v=i<0?'':(r.asli||r)[i]; return v==null?'':String(v).trim()};
-  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) cocok.push(j)});
+  var cocok=[]; L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&r.status!=='Retur'&&!sudahLengkap(x)) cocok.push(j)});
   var bantu=colL(k.length+1), mulai=akhir+3, baris=[];
   var rumusSel=function(ref,rumus,nilai,gaya){
     return '<c r="'+ref+'" s="'+gaya+'"'+(typeof nilai==='number'?'':' t="str"')+'><f>'+xe(rumus)+'</f><v>'+xe(String(nilai))+'</v></c>';
@@ -1439,12 +1443,13 @@ function lembarXml(L){
       }
       if(pj+3>lebar[i]) lebar[i]=pj+3;
     });
+    if(!L.polos&&r.status==='Retur'&&(L.jenis==='BPKB'||L.jenis==='STNK')) x+=selTeks(colL(k.length+2)+no,'R',0);
     baris(no,x);
   });
   var note=!L.polos&&(L.jenis==='BPKB'||L.jenis==='STNK')?noteXml(L):null;
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="8" topLeftCell="A9" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A9" sqref="A9"/></sheetView></sheetViews>'+
-    '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
+    '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/><col min="'+(note.kolom+1)+'" max="'+(note.kolom+1)+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
     '<sheetData>'+rows.join('')+(note?note.baris:'')+'</sheetData><mergeCells count="'+gabung.length+'">'+gabung.map(function(a){return '<mergeCell ref="'+a+'"/>'}).join('')+'</mergeCells>'+(R?formatRekap(k,L.rows.length+8,tglKol):'')+
     '<pageMargins left="0" right="0" top="0" bottom="0" header="0" footer="0"/><pageSetup paperSize="8" orientation="landscape"/></worksheet>';
 }
@@ -1468,7 +1473,7 @@ function denganJam(kol,rows){
   var s=kolom(kol,JENIS.toLowerCase()+'serahtanggal'), g=kolom(kol,'norangka'); if(s<0||g<0) return rows;
   return rows.map(function(r){
     var w=WAKTU[key(r[g])+'|'+String(r[s]).slice(0,10)]; if(!w) return r;
-    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; return salin;
+    var salin=r.slice(); salin.asli=(r.asli||r).slice(); salin[s]=salin.asli[s]=w; salin.luar=r.luar; salin.status=r.status; return salin;
   });
 }
 /* periode bulan+tahun (mmyy) Tanggal BAST terawal - terakhir di data, mis. 0124-1126 */
@@ -1575,7 +1580,7 @@ function rekapData(L){
   var waktu=function(r){var m=isi(r,serah).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?)?/); return m?Date.UTC(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)):9e15};
   var banding=function(a,b){return a<b?-1:a>b?1:0};
   var pilih=[];
-  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&!sudahLengkap(x)) pilih.push({r:r,asal:j+9})});
+  L.rows.forEach(function(r,j){var x=isi(r,ket); if(isi(r,serah)!==''&&r.status!=='Retur'&&!sudahLengkap(x)) pilih.push({r:r,asal:j+9})});
   /* per Supervisor, lalu nama lengkap Salesman (bukan kode), lalu Tgl Serah paling lama */
   pilih.sort(function(a,b){return banding(isi(a.r,spv).toLowerCase(),isi(b.r,spv).toLowerCase())||banding(nama(isi(a.r,sales)),nama(isi(b.r,sales)))||banding(waktu(a.r),waktu(b.r))||a.asal-b.asal});
   var n=new Date(), hariIni=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());
@@ -1583,7 +1588,7 @@ function rekapData(L){
   for(var m=0;m<30;m++) rows.push(L.kol.map(function(){return ''}).concat(['']));
   /* rentang dilebihkan 1.000 baris supaya data baru ikut terbaca */
   var rentangK=function(i){return "'"+L.nama.replace(/'/g,"''")+"'!$"+colL(i)+'$9:$'+colL(i)+'$'+(L.rows.length+1008)};
-  var area=rentangK(ket), t='TRIM('+area+')', syarat='(LEN(TRIM('+rentangK(serah)+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
+  var area=rentangK(ket), t='TRIM('+area+')', syarat='(1-('+rentangK(L.kol.length+2)+'="R"))*(LEN(TRIM('+rentangK(serah)+'))>0)*(1-ISNUMBER(MATCH('+t+',{'+LENGKAP.map(function(v){return '"'+v+'"'}).join(',')+'},0)))';
   var sl='TRIM('+rentangK(sales)+')', tg=rentangK(serah);
   var urut='_xlfn.SORTBY(IF('+syarat+',ROW('+area+'),""),1-'+syarat+',1,TRIM('+rentangK(spv)+'),1,MID('+sl+',IFERROR(FIND("=",'+sl+'),0)+1,200),1,IF(ISNUMBER('+tg+'),'+tg+',99999),1)';
   var baru={}; Object.keys(L).forEach(function(k){baru[k]=L[k]});
@@ -1601,13 +1606,13 @@ function formatRekap(k,akhir,tglKol){
   return x;
 }
 function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
-/* Sheet "Belum Serah STNK/BPKB": sudah ada Tgl Terima, belum ada Tgl Serah (Off The Road/Retur ikut, ditandai di kolom Status) */
-function belumSerah(L){
+/* Sheet "Belum Serah STNK/BPKB": sudah ada Tgl Terima, belum ada Tgl Serah (Off The Road di sheet terpisah; Retur tidak ikut) */
+function belumSerah(L,otr){
   var t=kolom(L.kol,L.jenis.toLowerCase()+'terimatanggal'), sr=kolom(L.kol,L.jenis.toLowerCase()+'serahtanggal'); if(t<0||sr<0) return null;
   var ada=function(r,i){return String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
-  var rows=L.rows.filter(function(r){return ada(r,t)&&!ada(r,sr)}).map(function(r){var v=(r.asli||r).slice(); while(v.length<L.kol.length) v.push(''); v.push(r.status||''); return v});
-  var b={}; Object.keys(L).forEach(function(k){b[k]=L[k]});
-  b.nama='Belum Serah '+L.jenis; b.kol=L.kol.concat([['','Status','status']]); b.rows=rows; b.polos=true; return b;
+  var rows=L.rows.filter(function(r){return r.status!=='Retur'&&(r.status==='Off The Road')===otr&&ada(r,t)&&!ada(r,sr)});
+  var x={}; Object.keys(L).forEach(function(k){x[k]=L[k]});
+  x.nama=(otr?'Off The Road ':'Belum Serah ')+L.jenis; x.rows=rows; x.polos=true; return x;
 }
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
@@ -1620,7 +1625,8 @@ function ekspor(jenis,semua,periksa,belum){
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
   if(jenis==='xls'&&periksa) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
   if(jenis==='xls'&&belum){ /* menu "Belum Serah": hanya sheet Belum Serah STNK dan BPKB */
-    var bs=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean).map(belumSerah).filter(Boolean);
+    var sumber=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean);
+    var bs=sumber.map(function(l){return belumSerah(l,false)}).concat(sumber.map(function(l){return belumSerah(l,true)})).filter(Boolean);
     if(!bs.length){alert('Tidak ada tab STNK/BPKB untuk diexport.');return}
     saveBlob(buatBuku(bs),'Belum Serah STNK dan BPKB '+S.cab+' '+capWaktu(new Date())+'.xlsx');return}
   if(jenis==='xls'){
