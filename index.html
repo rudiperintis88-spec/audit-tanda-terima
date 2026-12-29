@@ -210,7 +210,7 @@ body{padding:0}body>*{display:none!important}body>#cetak{display:block!important
 <div id="ok" hidden></div>
 <div id="kartu" hidden></div>
 <div id="cabs"></div>
-<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
+<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button><button type="button" data-s="2">Periksa</button><button type="button" data-s="3">Belum Serah</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
 <div class="scroll" tabindex="0"><table id="tbl"></table></div>
 <div class="pager"><div id="info"></div></div>
 <div id="cetak"></div>
@@ -314,7 +314,7 @@ async function muatData(){
     });
     milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
-    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ return r})};
+    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
     out.cab[cab]={alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
   });
@@ -536,7 +536,7 @@ function lembarXml(L){
     });
     baris(no,x);
   });
-  var note=L.jenis==='BPKB'||L.jenis==='STNK'?noteXml(L):null;
+  var note=!L.polos&&(L.jenis==='BPKB'||L.jenis==='STNK')?noteXml(L):null;
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="8" topLeftCell="A9" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A9" sqref="A9"/></sheetView></sheetViews>'+
     '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
@@ -696,19 +696,32 @@ function formatRekap(k,akhir,tglKol){
   return x;
 }
 function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
+/* Sheet "Belum Serah STNK/BPKB": sudah ada Tgl Terima, belum ada Tgl Serah (Off The Road/Retur ikut, ditandai di kolom Status) */
+function belumSerah(L){
+  var t=kolom(L.kol,L.jenis.toLowerCase()+'terimatanggal'), sr=kolom(L.kol,L.jenis.toLowerCase()+'serahtanggal'); if(t<0||sr<0) return null;
+  var ada=function(r,i){return String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
+  var rows=L.rows.filter(function(r){return ada(r,t)&&!ada(r,sr)}).map(function(r){var v=(r.asli||r).slice(); while(v.length<L.kol.length) v.push(''); v.push(r.status||''); return v});
+  var b={}; Object.keys(L).forEach(function(k){b[k]=L[k]});
+  b.nama='Belum Serah '+L.jenis; b.kol=L.kol.concat([['','Status','status']]); b.rows=rows; b.polos=true; return b;
+}
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
   return window.parent.__semuaLembar?window.parent.__semuaLembar(S.cab):[];
 }
-function ekspor(jenis,semua){
+function ekspor(jenis,semua,periksa,belum){
   if(SNAP.noExport) return;
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
-  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
+  if(jenis==='xls'&&periksa) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
+  if(jenis==='xls'&&belum){ /* menu "Belum Serah": hanya sheet Belum Serah STNK dan BPKB */
+    var bs=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean).map(belumSerah).filter(Boolean);
+    if(!bs.length){alert('Tidak ada tab STNK/BPKB untuk diexport.');return}
+    saveBlob(buatBuku(bs),'Belum Serah STNK dan BPKB '+S.cab+' '+capWaktu(new Date())+'.xlsx');return}
   if(jenis==='xls'){
-    var isi=daftar.map(sudahSerah);
-    if(semua&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
+    /* "Semua tab" = sama seperti tampilan dashboard; "Periksa" = hanya yang sudah serah + Note + Rekap */
+    var isi=semua&&!periksa?daftar.map(function(l){var b={}; Object.keys(l).forEach(function(k){b[k]=l[k]}); b.polos=true; return b}):daftar.map(sudahSerah);
+    if(periksa&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
     saveBlob(buatBuku(isi),nama+'.xlsx');return}
   daftar.forEach(function(l){l.judul='Daftar Serah Terima Surat2 Kendaraan — '+l.nama+' '+S.cab+' — '+l.per+' — '+angka(l.rows.length)+' unit'});
   var tbl=$('pdf'); tbl.disabled=true;
@@ -716,7 +729,7 @@ function ekspor(jenis,semua){
 }
 ['xls','pdf'].forEach(function(j){
   $(j).onclick=function(e){e.stopPropagation(); var m=$('m'+j), buka=m.hidden; $('mxls').hidden=$('mpdf').hidden=true; m.hidden=!buka};
-  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s==='1')}};
+  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s!=='0',b.dataset.s==='2',b.dataset.s==='3')}};
 });
 document.addEventListener('click',function(){$('mxls').hidden=$('mpdf').hidden=true});
 /* ---------- popup detail: kartu dan baris tabel bisa diklik ---------- */
@@ -1078,7 +1091,7 @@ body{padding:0}body>*{display:none!important}body>#cetak{display:block!important
 <div id="ok" hidden></div>
 <div id="kartu" hidden></div>
 <div id="cabs"></div>
-<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
+<div class="tools"><input type="search" id="q" placeholder="Cari di semua kolom"><div class="menu"><button id="xls" type="button">Export Excel ▾</button><div id="mxls" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button><button type="button" data-s="2">Periksa</button><button type="button" data-s="3">Belum Serah</button></div></div><div class="menu"><button id="pdf" type="button">Export PDF ▾</button><div id="mpdf" class="pilihan" hidden><button type="button" data-s="0">Tab ini saja</button><button type="button" data-s="1">Semua tab</button></div></div></div>
 <div class="scroll" tabindex="0"><table id="tbl"></table></div>
 <div class="pager"><div id="info"></div></div>
 <div id="cetak"></div>
@@ -1182,7 +1195,7 @@ async function muatData(){
     });
     milik.forEach(function(y){if(!pakai.has(y)&&gm(y,TERIMA)) rep.push(baris(y))});
     var kol=BASE.filter(function(c){return c[2]!=='keterangan'&&c[2]!=='keteranganretur'}).concat(MANUAL.map(function(t,i){return ['',t,'@'+i]})).concat(bebas.length?[['','Catatan Tambahan','@extra']]:[]);
-    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ return r})};
+    var susun=function(daftar,k){return daftar.map(function(o,i){var r=k.map(function(c){return c[2]==='no'?i+1:tgl(o[c[2]],c[3])}); r.asli=k.map(function(c){return c[2]==='no'?i+1:(o[c[2]]||'')}); r.luar=/retur|off\s*the\s*road/i.test((o.keterangan||'')+' '+(o.keteranganretur||'')); /* tidak dihitung pada kartu 'belum' */ var ks=(o.keterangan||'')+' '+(o.keteranganretur||''); r.status=/retur/i.test(ks)?'Retur':/off\s*the\s*road/i.test(ks)?'Off The Road':''; return r})};
     var ALAMAT={'Gatsu':'JL. GATOT SUBROTO No. 130 A-E','Gagak Hitam':'JL. GAGAK HITAM No. 88 ABCDEF','Flamboyan':'JL. FLAMBOYAN RAYA No. 66'};
     out.cab[cab]={alamat:ALAMAT[cab],db:{kol:BASE,rows:susun(milik.map(baris),BASE)},rep:{kol:kol,rows:susun(rep,kol)}};
   });
@@ -1404,7 +1417,7 @@ function lembarXml(L){
     });
     baris(no,x);
   });
-  var note=L.jenis==='BPKB'||L.jenis==='STNK'?noteXml(L):null;
+  var note=!L.polos&&(L.jenis==='BPKB'||L.jenis==='STNK')?noteXml(L):null;
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
     '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="8" topLeftCell="A9" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A9" sqref="A9"/></sheetView></sheetViews>'+
     '<sheetFormatPr defaultRowHeight="12.5"/><cols>'+lebar.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(w,90).toFixed(1)+'" customWidth="1"/>'}).join('')+(note?'<col min="'+note.kolom+'" max="'+note.kolom+'" width="8" hidden="1" customWidth="1"/>':'')+'</cols>'+
@@ -1564,19 +1577,32 @@ function formatRekap(k,akhir,tglKol){
   return x;
 }
 function capWaktu(d){var p=function(x){return ('0'+x).slice(-2)}; return p(d.getDate())+p(d.getMonth()+1)+p(d.getFullYear()%100)+' '+p(d.getHours())+p(d.getMinutes())}
+/* Sheet "Belum Serah STNK/BPKB": sudah ada Tgl Terima, belum ada Tgl Serah (Off The Road/Retur ikut, ditandai di kolom Status) */
+function belumSerah(L){
+  var t=kolom(L.kol,L.jenis.toLowerCase()+'terimatanggal'), sr=kolom(L.kol,L.jenis.toLowerCase()+'serahtanggal'); if(t<0||sr<0) return null;
+  var ada=function(r,i){return String((r.asli||r)[i]||'').trim().replace(/^-+$/,'')!==''};
+  var rows=L.rows.filter(function(r){return ada(r,t)&&!ada(r,sr)}).map(function(r){var v=(r.asli||r).slice(); while(v.length<L.kol.length) v.push(''); v.push(r.status||''); return v});
+  var b={}; Object.keys(L).forEach(function(k){b[k]=L[k]});
+  b.nama='Belum Serah '+L.jenis; b.kol=L.kol.concat([['','Status','status']]); b.rows=rows; b.polos=true; return b;
+}
 function kumpul(semua){
   if(!semua){var l=window.__lembar(S.view,S.cab,true); return l?[l]:[]}
   return window.parent.__semuaLembar?window.parent.__semuaLembar(S.cab):[];
 }
-function ekspor(jenis,semua){
+function ekspor(jenis,semua,periksa,belum){
   if(SNAP.noExport) return;
   var daftar=kumpul(semua);
   if(!daftar.length||(semua&&daftar.some(function(l){return !l}))){alert('Data belum selesai dimuat, coba lagi sebentar.');return}
   var nama=(semua?'Tanda Terima ':daftar[0].nama+' ')+S.cab;
-  if(jenis==='xls'&&semua) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
+  if(jenis==='xls'&&periksa) nama='Opname Tanda Terima BPKB dan STNK '+S.cab+periode(daftar)+' '+capWaktu(new Date()); /* akhiran = tanggal dan jam export (HHBBTT JJMM) */
+  if(jenis==='xls'&&belum){ /* menu "Belum Serah": hanya sheet Belum Serah STNK dan BPKB */
+    var bs=['STNK','BPKB'].map(function(J){return daftar.filter(function(l){return l.jenis===J})[0]}).filter(Boolean).map(belumSerah).filter(Boolean);
+    if(!bs.length){alert('Tidak ada tab STNK/BPKB untuk diexport.');return}
+    saveBlob(buatBuku(bs),'Belum Serah STNK dan BPKB '+S.cab+' '+capWaktu(new Date())+'.xlsx');return}
   if(jenis==='xls'){
-    var isi=daftar.map(sudahSerah);
-    if(semua&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
+    /* "Semua tab" = sama seperti tampilan dashboard; "Periksa" = hanya yang sudah serah + Note + Rekap */
+    var isi=semua&&!periksa?daftar.map(function(l){var b={}; Object.keys(l).forEach(function(k){b[k]=l[k]}); b.polos=true; return b}):daftar.map(sudahSerah);
+    if(periksa&&isi.some(function(l){return l.jenis!=='db'})) { var rekap=isi.filter(function(l){return l.jenis==='BPKB'||l.jenis==='STNK'}).map(rekapData).filter(Boolean); isi.push({nama:'Rekap No Cetak',xml:rekapXml(daftar,isi,S.cab,daftar[0].alamat)}); isi=isi.concat(rekap) }
     saveBlob(buatBuku(isi),nama+'.xlsx');return}
   daftar.forEach(function(l){l.judul='Daftar Serah Terima Surat2 Kendaraan — '+l.nama+' '+S.cab+' — '+l.per+' — '+angka(l.rows.length)+' unit'});
   var tbl=$('pdf'); tbl.disabled=true;
@@ -1584,7 +1610,7 @@ function ekspor(jenis,semua){
 }
 ['xls','pdf'].forEach(function(j){
   $(j).onclick=function(e){e.stopPropagation(); var m=$('m'+j), buka=m.hidden; $('mxls').hidden=$('mpdf').hidden=true; m.hidden=!buka};
-  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s==='1')}};
+  $('m'+j).onclick=function(e){var b=e.target.closest('button'); if(b){$('m'+j).hidden=true; ekspor(j,b.dataset.s!=='0',b.dataset.s==='2',b.dataset.s==='3')}};
 });
 document.addEventListener('click',function(){$('mxls').hidden=$('mpdf').hidden=true});
 /* ---------- popup detail: kartu dan baris tabel bisa diklik ---------- */
